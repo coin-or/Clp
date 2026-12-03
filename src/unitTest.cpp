@@ -2123,6 +2123,34 @@ void ClpSimplexUnitTest(const std::string &dirSample)
       std::cerr << "Error reading afiro from sample data. Skipping test." << std::endl;
     }
   }
+  // Test the dual unbounded ray for min -x-y, -x+y=1, x,y >= 0.
+  {
+    const CoinBigIndex start[3] = { 0, 1, 2 };
+    const int row[2] = { 0, 0 };
+    const double element[2] = { -1.0, 1.0 };
+    const double lower[2] = { 0.0, 0.0 };
+    const double upper[2] = { COIN_DBL_MAX, COIN_DBL_MAX };
+    const double objective[2] = { -1.0, -1.0 };
+    const double rhs[1] = { 1.0 };
+    for (int iPass = 0; iPass < 4; iPass++) {
+      ClpSimplex solution;
+      solution.setLogLevel(0);
+      solution.loadProblem(2, 1, start, row, element, lower, upper,
+        objective, rhs, rhs);
+      if (iPass >= 2)
+        solution.setDualBound(100.0);
+      if (iPass & 1)
+        solution.dual();
+      else
+        solution.initialSolve();
+      assert(solution.status() == 2);
+      double *ray = solution.unboundedRay();
+      assert(ray);
+      assert(ray[0] > 0.0 && ray[1] > 0.0);
+      assert(eq(ray[0], ray[1]));
+      delete[] ray;
+    }
+  }
   // test unbounded
   {
     CoinMpsIO m;
