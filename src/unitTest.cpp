@@ -1452,6 +1452,40 @@ void ClpSimplexUnitTest(const std::string &dirSample)
 
   CoinRelFltEq eq(0.000001);
 
+  // Test objective constants in LP output, which defaults to minimization.
+  {
+    const CoinBigIndex start[] = { 0, 1 };
+    const int row[] = { 0 };
+    const double element[] = { 1.0 };
+    const double lower[] = { 0.0 }, upper[] = { 4.0 }, objective[] = { 2.0 };
+    const double rowLower[] = { 1.0 }, rowUpper[] = { 3.0 };
+    const double offsets[] = { 7.0, -7.0, 0.0 };
+    ClpSimplex model;
+    model.setLogLevel(0);
+    model.loadProblem(1, 1, start, row, element, lower, upper, objective,
+      rowLower, rowUpper);
+    for (int iSense = 0; iSense < 2; iSense++) {
+      double sense = iSense ? -1.0 : 1.0;
+      model.setOptimizationDirection(sense);
+      for (int iOffset = 0; iOffset < 3; iOffset++) {
+        model.setObjectiveOffset(offsets[iOffset]);
+        model.initialSolve();
+        assert(model.isProvenOptimal());
+        model.writeLp("objectiveOffset");
+        ClpSimplex reloaded;
+        reloaded.setLogLevel(0);
+        int status = reloaded.readLp("objectiveOffset.lp");
+        remove("objectiveOffset.lp");
+        assert(!status);
+        assert(eq(reloaded.objectiveOffset(), sense * model.objectiveOffset()));
+        reloaded.initialSolve();
+        assert(reloaded.isProvenOptimal());
+        assert(eq(reloaded.objectiveValue(), sense * model.objectiveValue()));
+        assert(eq(reloaded.primalColumnSolution()[0], model.primalColumnSolution()[0]));
+      }
+    }
+  }
+
   {
     ClpSolve options;
     assert(!options.unscaledPostsolve());
