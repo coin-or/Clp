@@ -834,6 +834,46 @@ ClpSimplex::dealWithAbc(int solveType, int startUp,
   return abcModel2;
 }
 #endif
+/* Sum and number of the dual infeasibilities of the current (unscaled)
+   solution, judged by the status of each column and row as in
+   ClpSimplex::checkSolutionInternal(), but without changing anything. */
+static double unscaledDualInfeasibilities(const ClpSimplex *model, int &number)
+{
+  double tolerance;
+  model->getDblParam(ClpDualTolerance, tolerance);
+  const double direction = model->optimizationDirection();
+  const int numberColumns = model->numberColumns();
+  const int numberRows = model->numberRows();
+  const double *dj = model->dualColumnSolution();
+  const double *dual = model->dualRowSolution();
+  double sum = 0.0;
+  number = 0;
+  for (int i = 0; i < numberColumns + numberRows; i++) {
+    double value = (i < numberColumns ? dj[i] : dual[i - numberColumns]) * direction;
+    ClpSimplex::Status status = i < numberColumns ? model->getColumnStatus(i)
+                                                  : model->getRowStatus(i - numberColumns);
+    double infeasibility = 0.0;
+    switch (status) {
+    case ClpSimplex::basic:
+    case ClpSimplex::isFixed:
+      break;
+    case ClpSimplex::atUpperBound:
+      infeasibility = value - tolerance;
+      break;
+    case ClpSimplex::atLowerBound:
+      infeasibility = -value - tolerance;
+      break;
+    default: // free or superbasic
+      infeasibility = fabs(value) - tolerance;
+      break;
+    }
+    if (infeasibility > 0.0) {
+      sum += infeasibility;
+      number++;
+    }
+  }
+  return sum;
+}
 /** General solve algorithm which can do presolve
     special options (bits)
     1 - do not perturb
@@ -4064,7 +4104,25 @@ int ClpSimplex::initialSolve(ClpSolve &options)
       handler_->message(CLP_GENERAL,messages_)
 	<< scaledMessage[secondaryStatus_-2];
       handler_->message() << CoinMessageEol;
-      if ((moreSpecialOptions_&134217728)!=0) {
+      bool cleanUp = (moreSpecialOptions_&134217728)!=0;
+      if (!cleanUp && secondaryStatus_ != 2) {
+	/* Small dual infeasibilities after unscaling do no harm, but large
+	   ones mean that the solution is not optimal. On supportcase42
+	   (MIPLIB 2017) without presolve, the result was "optimal" at 297.268
+	   with unscaled dual infeasibilities summing to about 1e5; the
+	   optimum is 7.344. Clean up without scaling then too, using the
+	   test the primal simplex uses to accept small dual infeasibilities. */
+	int numberDualInfeasibilities = 0;
+	double sumDualInfeasibilities = unscaledDualInfeasibilities(this, numberDualInfeasibilities);
+	if (sumDualInfeasibilities >= 1.0e-3 &&
+	    sumDualInfeasibilities >= 1.0e-5 * numberDualInfeasibilities) {
+	  handler_->message(CLP_GENERAL,messages_)
+	    << "Unscaled dual infeasibilities are large - cleaning up without scaling";
+	  handler_->message() << CoinMessageEol;
+	  cleanUp = true;
+	}
+      }
+      if (cleanUp) {
 	// solve without scaling
 	scalingFlag_ = 0;
 	delete[] rowScale_;
