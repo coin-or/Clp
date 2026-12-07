@@ -3151,10 +3151,10 @@ int ClpSimplexDual::changeBounds(int initialize,
 {
   numberFake_ = 0;
   if (!initialize) {
-    int numberInfeasibilities;
+    // Maybe go to primal
     double newBound;
     newBound = 5.0 * dualBound_;
-    numberInfeasibilities = 0;
+    int numberInfeasibilities = 0;
     changeCost = 0.0;
     // put back original bounds and then check
     createRim1(false);
@@ -3173,28 +3173,50 @@ int ClpSimplexDual::changeBounds(int initialize,
       case isFree:
       case superBasic:
         break;
+#define CLP_SWITCH_TO_PRIMAL 1
       case atUpperBound:
         if (fabs(value - upperValue) > primalTolerance_) {
+#if CLP_SWITCH_TO_PRIMAL==0
           if (fabs(dj_[iSequence]) > 1.0e-9) {
             numberInfeasibilities++;
           } else {
             setStatus(iSequence, superBasic);
             moreSpecialOptions_ &= ~8;
           }
+#else
+          if (fabs(dj_[iSequence]) > 1.0e-9) {
+            numberInfeasibilities++;
+	    setStatus(iSequence, superBasic);
+	    moreSpecialOptions_ &= ~8;
+	  }
+#endif
         }
         break;
       case atLowerBound:
         if (fabs(value - lowerValue) > primalTolerance_) {
-          if (fabs(dj_[iSequence]) > 1.0e-9) {
+#if CLP_SWITCH_TO_PRIMAL==0
+	  if (fabs(dj_[iSequence]) > 1.0e-9) {
             numberInfeasibilities++;
           } else {
             setStatus(iSequence, superBasic);
             moreSpecialOptions_ &= ~8;
           }
+#else
+	  if (fabs(dj_[iSequence]) > 1.0e-9) {
+            numberInfeasibilities++;
+	    setStatus(iSequence, superBasic);
+	    moreSpecialOptions_ &= ~8;
+	  }
+#endif
         }
         break;
       }
     }
+#if CLP_SWITCH_TO_PRIMAL!=0
+    // say go to primal
+    if (numberInfeasibilities)
+      return -100;
+#endif
     // If dual infeasible then carry on
     if (numberInfeasibilities) {
       handler_->message(CLP_DUAL_CHECKB, messages_)
@@ -5711,6 +5733,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
 #define COIN_MAX_DUAL_BOUND 1.0e20
 #endif
         numberChangedBounds = (dualBound_ < COIN_MAX_DUAL_BOUND) ? changeBounds(0, rowArray_[3], changeCost) : 0;
+	if (numberChangedBounds==-100) {
+	  // go to primal
+	  problemStatus_=10;
+	  return;
+	}
         if (numberChangedBounds <= 0 && !numberDualInfeasibilities_) {
           // looks optimal - do we need to reset tolerance
           if (perturbation_ == 101) {
