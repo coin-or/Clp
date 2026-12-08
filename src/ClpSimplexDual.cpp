@@ -441,6 +441,8 @@ void ClpSimplexDual::gutsOfDual(int ifValuesPass, double *&saveDuals, int initia
   double largestDualError = 0.0;
   double smallestPrimalInfeasibility = COIN_DBL_MAX;
   int numberRayTries = 0;
+  // Say clean
+  moreSpecialOptions2_ = 0;
   // Start can skip some things in transposeTimes
   specialOptions_ |= 131072;
   int lastCleaned = 0; // last time objective or bounds cleaned up
@@ -725,6 +727,8 @@ int ClpSimplexDual::dual(int ifValuesPass, int startFinishOptions)
   dontFactorizePivots_ = saveDont;
   if (problemStatus_ == 3)
     objectiveValue_ = std::max(bestObjectiveValue_, objectiveValue_ - bestPossibleImprovement_);
+  // Say clean
+  moreSpecialOptions2_ = 0;
   return problemStatus_;
 }
 // old way
@@ -2116,7 +2120,10 @@ int ClpSimplexDual::whileIterating(double *&givenDuals, int ifValuesPass)
       bool specialCase;
       int useNumberFake;
       returnCode = 0;
-      if (numberPivots <= std::max(dontFactorizePivots_, 20) && (specialOptions_ & 2048) != 0 && (true || !numberChanged_ || perturbation_ == 101)
+      assert (pivotRow_<0);
+      int checkIterations=std::max(dontFactorizePivots_,20);
+      checkIterations=0; // see what effect this has
+      if (numberPivots <= checkIterations && (specialOptions_ & 2048) != 0 && (true || !numberChanged_ || perturbation_ == 101)
         && dualBound_ >= 1.0e8) {
         specialCase = true;
         // as dual bound high - should be okay
@@ -2130,16 +2137,28 @@ int ClpSimplexDual::whileIterating(double *&givenDuals, int ifValuesPass)
           problemStatus_ = -4;
         // may have crept through - so may be optimal
         // check any flagged variables
-        int iRow;
-        for (iRow = 0; iRow < numberRows_; iRow++) {
-          int iPivot = pivotVariable_[iRow];
-          if (flagged(iPivot))
+        int iSeq;
+        for (iSeq = 0; iSeq < numberRows_+numberColumns_; iSeq++) {
+          if (flagged(iSeq))
             break;
         }
-        if (iRow < numberRows_ && numberPivots) {
-          // try factorization
-          returnCode = -2;
-        }
+        if (iSeq < numberRows_+numberColumns_) {
+	  if (numberPivots) {
+ 	    // try factorization
+	    returnCode = -2;
+	    break;
+	  } else if ((moreSpecialOptions2_&1)==0) {
+	    // try unflagging once
+	    moreSpecialOptions2_ |= 1;
+	    //printf("What now\n");
+	    returnCode = -2;
+	    for (int jSeq = 0; jSeq < numberRows_+numberColumns_; jSeq++)
+	      clearFlagged(jSeq);
+	    break;
+	  } else {
+	    //printf("Infeasible? BAD_DUAL?\n");
+	  }
+	}
 
         if (useNumberFake || numberDualInfeasibilities_) {
           // may be dual infeasible
@@ -2156,7 +2175,7 @@ int ClpSimplexDual::whileIterating(double *&givenDuals, int ifValuesPass)
             }
           }
         } else {
-          if (iRow < numberRows_) {
+          if (iSeq < numberRows_ + numberColumns_) {
 #ifdef COIN_DEVELOP
             std::cout << "Flagged variables at end - infeasible?" << std::endl;
             printf("Probably infeasible - pivot was %g\n", alpha_);
@@ -4968,6 +4987,7 @@ int ClpSimplexDual::checkUnbounded(CoinIndexedVector *ray,
     int iPivot = pivotVariable_[iRow];
     changeCost -= cost(iPivot) * array[iRow];
   }
+  double zeroTolerance = 1.0e-14 * dualBound_;
   double way;
   if (changeCost > 0.0) {
     // try going down
@@ -4979,11 +4999,31 @@ int ClpSimplexDual::checkUnbounded(CoinIndexedVector *ray,
 #ifdef CLP_DEBUG
     printf("can't decide on up or down\n");
 #endif
-    way = 0.0;
-    status = -3;
+    status=-3;
+    // Try both ways!
+    for (int iWay=-1;iWay<2;iWay+=2) {
+      double movement = 1.0e20 * iWay; // some largish number
+      bool unbounded=true;
+      for (i = 0; i < number; i++) {
+	int iRow = index[i];
+	int iPivot = pivotVariable_[iRow];
+	double arrayValue = array[iRow];
+	if (fabs(arrayValue) < zeroTolerance)
+	  arrayValue = 0.0;
+	double newValue = solution(iPivot) + movement * arrayValue;
+	if (newValue > upper(iPivot) + primalTolerance_ || newValue < lower(iPivot) - primalTolerance_) {
+	  unbounded=false;; // not unbounded this way
+	  break;
+	}
+      }
+      if (unbounded) {
+	status=2;
+	way = iWay;
+	break;
+      }
+    }
   }
   double movement = 1.0e20 * way; // some largish number
-  double zeroTolerance = 1.0e-14 * dualBound_;
   for (i = 0; i < number; i++) {
     int iRow = index[i];
     int iPivot = pivotVariable_[iRow];
@@ -5047,7 +5087,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
     if (alphaAccuracy_ != -1.0)
       alphaAccuracy_ = -2.0;
     // trouble - restore solution
-    CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
+    for (int i=0;i<numberColumns_+numberRows_;i++) {
+      if (!flagged(i))
+	status_[i]=saveStatus_[i];
+    }
+    //CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
     CoinMemcpyN(savedSolution_ + numberColumns_,
       numberRows_, rowActivityWork_);
     CoinMemcpyN(savedSolution_,
@@ -5127,7 +5171,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
           type = 2;
           // assert (internalFactorize(1)==0);
           if (internalFactorize(1)) {
-            CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
+	    for (int i=0;i<numberColumns_+numberRows_;i++) {
+	      if (!flagged(i))
+		status_[i]=saveStatus_[i];
+	    }
+	    //CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
             CoinMemcpyN(savedSolution_ + numberColumns_,
               numberRows_, rowActivityWork_);
             CoinMemcpyN(savedSolution_,
@@ -5137,6 +5185,12 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
             matrix_->generalExpanded(this, 6, dummy);
             // debug
             int returnCode = internalFactorize(1);
+            if (problemStatus_ == 3)
+              return; // time limit hit inside internalFactorize(); stop the
+                       // singular-basis recovery retry loop immediately -
+                       // internalFactorize() will keep returning nonzero
+                       // once the deadline has passed, so looping below
+                       // would spin forever without making progress.
             while (returnCode) {
               // ouch
               // switch off dense
@@ -5148,6 +5202,9 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
               pivotVariable_[0] = -1;
               returnCode = internalFactorize(2);
               factorization_->setDenseThreshold(saveDense);
+              if (problemStatus_ == 3)
+                return; // ditto - bail out mid-loop if the deadline is hit
+                         // during a retry rather than spinning further
             }
             // get correct bounds on all variables
             resetFakeBounds(1);
@@ -5317,7 +5374,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
     type = 2;
     // assert (internalFactorize(1)==0);
     if (internalFactorize(1)) {
-      CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
+      for (int i=0;i<numberColumns_+numberRows_;i++) {
+	if (!flagged(i))
+	  status_[i]=saveStatus_[i];
+      }
+      //CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
       CoinMemcpyN(savedSolution_ + numberColumns_,
         numberRows_, rowActivityWork_);
       CoinMemcpyN(savedSolution_,
@@ -5327,6 +5388,12 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
       matrix_->generalExpanded(this, 6, dummy);
       // debug
       int returnCode = internalFactorize(1);
+      if (problemStatus_ == 3)
+        return; // time limit hit inside internalFactorize(); stop the
+                 // singular-basis recovery retry loop immediately -
+                 // internalFactorize() will keep returning nonzero once
+                 // the deadline has passed, so looping below would spin
+                 // forever without making progress.
       while (returnCode) {
         // ouch
         // switch off dense
@@ -5338,6 +5405,9 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
         pivotVariable_[0] = -1;
         returnCode = internalFactorize(2);
         factorization_->setDenseThreshold(saveDense);
+        if (problemStatus_ == 3)
+          return; // ditto - bail out mid-loop if the deadline is hit
+                   // during a retry rather than spinning further
       }
       // get correct bounds on all variables
       resetFakeBounds(1);
@@ -5427,7 +5497,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
               unflagVariables = false;
               changeMade_++; // say something changed
               int nTotal = numberRows_ + numberColumns_;
-              CoinMemcpyN(saveStatus_, nTotal, status_);
+	      for (int i=0;i<nTotal;i++) {
+		if (!flagged(i))
+		  status_[i]=saveStatus_[i];
+	      }
+              //CoinMemcpyN(saveStatus_, nTotal, status_);
               CoinMemcpyN(savedSolution_ + numberColumns_,
                 numberRows_, rowActivityWork_);
               CoinMemcpyN(savedSolution_,
@@ -5456,7 +5530,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
               if (alphaAccuracy_ != -1.0)
                 alphaAccuracy_ = -2.0;
               if (internalFactorize(1)) {
-                CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
+		for (int i=0;i<numberColumns_+numberRows_;i++) {
+		  if (!flagged(i))
+		    status_[i]=saveStatus_[i];
+		}
+		//CoinMemcpyN(saveStatus_, numberColumns_ + numberRows_, status_);
                 CoinMemcpyN(savedSolution_ + numberColumns_,
                   numberRows_, rowActivityWork_);
                 CoinMemcpyN(savedSolution_,
@@ -5466,6 +5544,13 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
                 matrix_->generalExpanded(this, 6, dummy);
                 // debug
                 int returnCode = internalFactorize(1);
+                if (problemStatus_ == 3)
+                  return; // time limit hit inside internalFactorize(); stop
+                           // the singular-basis recovery retry loop
+                           // immediately - internalFactorize() will keep
+                           // returning nonzero once the deadline has
+                           // passed, so looping below would spin forever
+                           // without making progress.
                 while (returnCode) {
                   // ouch
                   // switch off dense
@@ -5477,6 +5562,10 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
                   pivotVariable_[0] = -1;
                   returnCode = internalFactorize(2);
                   factorization_->setDenseThreshold(saveDense);
+                  if (problemStatus_ == 3)
+                    return; // ditto - bail out mid-loop if the deadline is
+                             // hit during a retry rather than spinning
+                             // further
                 }
               }
               resetFakeBounds(0);
@@ -5582,7 +5671,7 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
   // mark as having gone optimal if looks like it
   if (!numberPrimalInfeasibilities_ && !numberDualInfeasibilities_)
     progressFlag_ |= 8;
-  else
+  else if ((handler_->prefix()&512)==0)
     eventHandler_->event(ClpEventHandler::endOfIteration);
   if (handler_->logLevel() > 0 && handler_->detail(CLP_SIMPLEX_STATUS, messages_) < 100 && (CoinWallclockTime() - lastStatusUpdate_ > minIntervalProgressUpdate_)) {
     handler_->message(CLP_SIMPLEX_STATUS, messages_)
@@ -6654,7 +6743,6 @@ int ClpSimplexDual::perturb()
   if (perturbation_ >= 70) {
     modifyRowCosts = true;
     perturbation_ -= 20;
-    printf("Row costs modified, ");
   }
   bool uniformChange = false;
   bool inCbcOrOther = (specialOptions_ & 0x03000000) != 0;
@@ -6756,7 +6844,6 @@ int ClpSimplexDual::perturb()
     if (perturbation_ <= -900) {
       modifyRowCosts = true;
       perturbation_ += 1000;
-      printf("Row costs modified, ");
     }
     if (perturbation_ <= -10) {
       perturbation_ += 10;
@@ -7075,6 +7162,61 @@ int ClpSimplexDual::strongBranching(int numberVariables, const int *variables,
 
   int iSolution = 0;
   for (i = 0; i < numberVariables; i++) {
+    // Strong branching does two full fastDual() resolves per candidate and
+    // is called as a single opaque batch from CbcNode - unlike the
+    // slower per-candidate path in CbcNode.cpp, nothing outside this loop
+    // gets a chance to check elapsed time between candidates. Bail out here
+    // once the deadline (CPU time via ClpMaxSeconds, wall time via
+    // ClpMaxWallSeconds - set by the caller before invoking this function)
+    // is reached, rather than silently resolving every remaining candidate
+    // regardless of the time budget.
+    bool timeLimitReached = false;
+    if (dblParam_[ClpMaxSeconds] >= 0.0 && dblParam_[ClpMaxSeconds] < 4.0e7
+      && CoinCpuTime() >= dblParam_[ClpMaxSeconds])
+      timeLimitReached = true;
+    if (!timeLimitReached && dblParam_[ClpMaxWallSeconds] >= 0.0
+      && CoinWallclockTime() >= dblParam_[ClpMaxWallSeconds])
+      timeLimitReached = true;
+    if (timeLimitReached) {
+      // Fill in every remaining (unevaluated) candidate with an explicit
+      // "unfinished" status (2) and a neutral objective change (0), and a
+      // safe fallback solution (the original, unperturbed LP solution) -
+      // never leave outputStatus/outputSolution uninitialized here, since
+      // the caller (CbcNode.cpp) reads every one of the numberVariables
+      // slots unconditionally, including calling setColSolution() on
+      // outputSolution regardless of status. Status 2 already maps, on the
+      // caller side, to "can't say much as we did not finish" (finishedDown/
+      // finishedUp = false) - so these candidates are correctly treated as
+      // unreliable/not proven, exactly like any other iteration-limited
+      // strong-branching result.
+      for (; i < numberVariables; i++) {
+        newUpper[i] = 0.0;
+        newLower[i] = 0.0;
+        if (outputSolution) {
+          if (scalingFlag_ <= 0) {
+            CoinMemcpyN(saveSolution, numberColumns_, outputSolution[iSolution]);
+          } else {
+            for (int j = 0; j < numberColumns_; j++)
+              outputSolution[iSolution][j] = saveSolution[j] * columnScale_[j];
+          }
+        }
+        outputStatus[iSolution] = 2;
+        outputIterations[iSolution] = 0;
+        iSolution++;
+        if (outputSolution) {
+          if (scalingFlag_ <= 0) {
+            CoinMemcpyN(saveSolution, numberColumns_, outputSolution[iSolution]);
+          } else {
+            for (int j = 0; j < numberColumns_; j++)
+              outputSolution[iSolution][j] = saveSolution[j] * columnScale_[j];
+          }
+        }
+        outputStatus[iSolution] = 2;
+        outputIterations[iSolution] = 0;
+        iSolution++;
+      }
+      break;
+    }
     int iColumn = variables[i];
     double objectiveChange;
     double saveBound;
@@ -7527,7 +7669,7 @@ ClpSimplexDual::setupForStrongBranching(char *arrays, int numberRows,
     int saveMaximumIterations = intParam_[ClpMaxNumIteration];
     intParam_[ClpMaxNumIteration] = 100 + numberRows_ + numberColumns_;
     dual(0, 7);
-    if (problemStatus_ == 10) {
+    if (problemStatus_ == 11) { // was 10 but skip if any problems at all
       ClpSimplex::dual(0, 7);
       // if (problemStatus_)
       // printf("second go in hot start %d iterations - status %d\n",
