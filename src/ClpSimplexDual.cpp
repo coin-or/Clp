@@ -3203,11 +3203,10 @@ int ClpSimplexDual::changeBounds(int initialize,
             moreSpecialOptions_ &= ~8;
           }
 #else
-          if (fabs(dj_[iSequence]) > 1.0e-9) {
-            numberInfeasibilities++;
-	    setStatus(iSequence, superBasic);
-	    moreSpecialOptions_ &= ~8;
-	  }
+          // we want to go to primal
+	  numberInfeasibilities++;
+	  setStatus(iSequence, superBasic);
+	  moreSpecialOptions_ &= ~8;
 #endif
         }
         break;
@@ -3221,11 +3220,10 @@ int ClpSimplexDual::changeBounds(int initialize,
             moreSpecialOptions_ &= ~8;
           }
 #else
-	  if (fabs(dj_[iSequence]) > 1.0e-9) {
-            numberInfeasibilities++;
-	    setStatus(iSequence, superBasic);
-	    moreSpecialOptions_ &= ~8;
-	  }
+          // we want to go to primal
+	  numberInfeasibilities++;
+	  setStatus(iSequence, superBasic);
+	  moreSpecialOptions_ &= ~8;
 #endif
         }
         break;
@@ -5963,6 +5961,11 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
       if (problemStatus_ == -4 || problemStatus_ == -5) {
         // may be infeasible - or may be bounds are wrong
         numberChangedBounds = changeBounds(0, NULL, changeCost);
+	if (numberChangedBounds==-100) {
+	  // need to go to primal
+	  problemStatus_=10;
+	  return;
+	}
         needCleanFake = true;
         /* Should this be here as makes no difference to being feasible.
                        But seems to make a difference to run times. */
