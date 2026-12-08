@@ -5039,6 +5039,9 @@ int ClpSimplexDual::checkUnbounded(CoinIndexedVector *ray,
     delete[] ray_;
     ray_ = new double[numberColumns_];
     CoinZeroN(ray_, numberColumns_);
+    // Use the same unit movement for the entering and basic variables.
+    if (sequenceIn_ < numberColumns_)
+      ray_[sequenceIn_] = -way;
     for (i = 0; i < number; i++) {
       int iRow = index[i];
       int iPivot = pivotVariable_[iRow];
@@ -5811,11 +5814,9 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
           << dualBound_
           << CoinMessageEol;
         // save solution in case unbounded
-        double *saveColumnSolution = NULL;
         double *saveRowSolution = NULL;
         bool inCbc = (specialOptions_ & (0x01000000 | 16384)) != 0;
         if (!inCbc) {
-          saveColumnSolution = CoinCopyOfArray(columnActivityWork_, numberColumns_);
           saveRowSolution = CoinCopyOfArray(rowActivityWork_, numberRows_);
         }
 #ifndef COIN_MAX_DUAL_BOUND
@@ -5922,7 +5923,6 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
               int iSave = sequenceIn_;
               sequenceIn_ = iChosen;
               unpack(rowArray_[1]);
-              sequenceIn_ = iSave;
               // if dual infeasibilities then must be free vector so add in dual
               if (numberDualInfeasibilities_) {
                 if (fabs(changeCost) > 1.0e-5)
@@ -5931,6 +5931,7 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
               }
               problemStatus_ = checkUnbounded(rowArray_[1], rowArray_[0],
                 changeCost);
+              sequenceIn_ = iSave;
               rowArray_[1]->clear();
             } else {
               problemStatus_ = -3;
@@ -5944,12 +5945,9 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
             }
             if (problemStatus_ == 2) {
               // it is unbounded - restore solution
-              // but first add in changes to non-basic
               int iColumn;
               double *original = columnArray_[0]->denseVector();
               for (iColumn = 0; iColumn < numberColumns_; iColumn++) {
-                if (getColumnStatus(iColumn) != basic)
-                  ray_[iColumn] += saveColumnSolution[iColumn] - original[iColumn];
                 columnActivityWork_[iColumn] = original[iColumn];
               }
               CoinMemcpyN(saveRowSolution, numberRows_,
@@ -5960,7 +5958,6 @@ void ClpSimplexDual::statusOfProblemInDual(int &lastCleaned, int type,
             rowArray_[0]->clear();
           }
         }
-        delete[] saveColumnSolution;
         delete[] saveRowSolution;
       }
       if (problemStatus_ == -4 || problemStatus_ == -5) {
