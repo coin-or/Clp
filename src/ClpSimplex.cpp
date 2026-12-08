@@ -8282,10 +8282,13 @@ void ClpSimplex::writeLp(const char *filename,
   // Get multiplier for objective function - default 1.0
   double *objective = new double[numcols];
   const double *curr_obj = getObjCoefficients();
+  // CoinLpIO writes an additive constant, while Clp subtracts its offset.
+  double offset = -objectiveOffset();
 
   //if(getObjSense() * objSense < 0.0) {
   double locObjSense = (objSense == 0 ? 1 : objSense);
   if (getObjSense() * locObjSense < 0.0) {
+    offset = -offset;
     for (int i = 0; i < numcols; i++) {
       objective[i] = -curr_obj[i];
     }
@@ -8311,6 +8314,7 @@ void ClpSimplex::writeLp(const char *filename,
     objective, hasInteger ? integrality : 0,
     getRowLower(), getRowUpper());
 
+  writer.setObjectiveOffset(offset);
   writer.setLpDataRowAndColNames(rowNames, columnNames);
   // see if quadratic
   ClpQuadraticObjective * quadObj =
