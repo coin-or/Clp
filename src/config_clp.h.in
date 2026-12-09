@@ -15,6 +15,10 @@
 /* Define to 1 if the CHOLMOD package is available */
 #undef CLP_HAS_CHOLMOD
 
+/* Define to 1 if Glpk is available. ClpModel.hpp and ClpSimplex.hpp declare
+   readGMPL() only if it is. */
+#undef CLP_HAS_GLPK
+
 /* Define to 1 if the MUMPS package is available. */
 #undef CLP_HAS_MUMPS
 
