@@ -907,9 +907,13 @@ public:
   {
     return status_;
   }
-  /** Return copy of status (i.e. basis) array (char[numberRows+numberColumns]),
-         use delete [] */
+  /** Return copy of status (i.e. basis) array (char[numberRows+numberColumns]).
+         Free it with deleteStatusCopy().  delete [] also works, except where
+         Clp is a DLL with its own runtime library (e.g. Windows): there the
+         array must be freed inside Clp, which deleteStatusCopy() does. */
   unsigned char *statusCopy() const;
+  /// Free an array returned by statusCopy() (NULL is fine)
+  static void deleteStatusCopy(unsigned char *status);
   /// Copy in status (basis) vector
   void copyinStatus(const unsigned char *statusArray);
 

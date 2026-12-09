@@ -3971,11 +3971,16 @@ void ClpModel::deleteIntegerInformation()
   integerType_ = NULL;
 }
 /* Return copy of status array (char[numberRows+numberColumns]),
-   use delete [] */
+   free with deleteStatusCopy() */
 unsigned char *
 ClpModel::statusCopy() const
 {
   return ClpCopyOfArray(status_, numberRows_ + numberColumns_);
+}
+// Free an array returned by statusCopy() with the allocator that made it
+void ClpModel::deleteStatusCopy(unsigned char *status)
+{
+  delete[] status;
 }
 // Copy in status vector
 void ClpModel::copyinStatus(const unsigned char *statusArray)

@@ -124,7 +124,7 @@ int main(int argc, const char *argv[])
      // Now create another model and do hot start
      ClpSimplex model2 = model;
      model2.copyinStatus(basis1);
-     delete [] basis1;
+     ClpModel::deleteStatusCopy(basis1);
 
      // Check model has not got basis (should iterate)
      model.dual();
