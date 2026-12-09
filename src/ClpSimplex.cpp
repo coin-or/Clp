@@ -7218,6 +7218,9 @@ void ClpSimplex::borrowModel(ClpModel &otherModel)
 {
   ClpModel::borrowModel(otherModel);
   createStatus();
+  // ClpModel::borrowModel cloned otherModel's event handler, which still
+  // points at otherModel
+  eventHandler_->setSimplex(this);
   //ClpDualRowSteepest steep1;
   //setDualRowPivotAlgorithm(steep1);
   //ClpPrimalColumnSteepest steep2;
@@ -7227,6 +7230,9 @@ void ClpSimplex::borrowModel(ClpSimplex &otherModel)
 {
   ClpModel::borrowModel(otherModel);
   createStatus();
+  // ClpModel::borrowModel cloned otherModel's event handler, which still
+  // points at otherModel
+  eventHandler_->setSimplex(this);
   dualBound_ = otherModel.dualBound_;
   exactDualBound_ = otherModel.exactDualBound_;
   dualTolerance_ = otherModel.dualTolerance_;
