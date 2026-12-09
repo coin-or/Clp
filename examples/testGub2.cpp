@@ -195,7 +195,7 @@ int main(int argc, const char *argv[])
           delete [] temp2;
           delete [] which;
           numberElements -= numberGubColumns;
-          int * start2 = new int[numberGubColumns+1];
+          CoinBigIndex * start2 = new CoinBigIndex[numberGubColumns+1];
           int * row2 = new int[numberElements];
           double * element2 = new double[numberElements];
           double * cost2 = new double [numberGubColumns];
