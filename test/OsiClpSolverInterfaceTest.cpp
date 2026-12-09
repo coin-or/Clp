@@ -38,11 +38,24 @@ OsiClpMessageTest::print()
   return CoinMessageHandler::print();
 }
 
+/*
+  The tests below that read p0033.mps from the sample data (Data/Sample) are
+  skipped with a NOTE when the file isn't there. exmip1 is loaded through
+  OsiUnitTest::loadExmip1(), which falls back to a built-in copy.
+*/
+static void skippedNoSampleData(const char *testName)
+{
+  OSIUNITTEST_ADD_OUTCOME("clp", testName, "skipped test: no sample data",
+    OsiUnitTest::TestOutcome::NOTE, true);
+}
+
 //--------------------------------------------------------------------------
 // test EKKsolution methods.
 void
 OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & netlibDir)
 {
+  const bool haveP0033 = OsiUnitTest::haveSampleFile(mpsDir, "p0033.mps");
+
   // Test default constructor
   {
     OsiClpSolverInterface m;
@@ -59,8 +72,7 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
   {    
     CoinRelFltEq eq;
     OsiClpSolverInterface m;
-    std::string fn = mpsDir+"exmip1";
-    m.readMps(fn.c_str(),"mps");
+    OsiUnitTest::loadExmip1(m, mpsDir);
     
     {
       OsiClpSolverInterface im;    
@@ -141,8 +153,7 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
           std::cout<<"Correct throw from setObjCoeff on empty model"<<std::endl;
       }
 
-      std::string fn = mpsDir+"exmip1";
-      solver.readMps(fn.c_str(),"mps");
+      OsiUnitTest::loadExmip1(solver, mpsDir);
       OSIUNITTEST_CATCH_ERROR(solver.setObjCoeff(0,0.0), {}, "clp", "setObjCoeff on nonempty model");
 
       try {
@@ -254,8 +265,7 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
     // Test adding several cuts
     {
       OsiClpSolverInterface fim;
-      std::string fn = mpsDir+"exmip1";
-      fim.readMps(fn.c_str(),"mps");
+      OsiUnitTest::loadExmip1(fim, mpsDir);
       // exmip1.mps has 2 integer variables with index 2 & 3
       fim.initialSolve();
       OsiRowCut cuts[3];
@@ -311,8 +321,7 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
     // Test using bad basis
     {
       OsiClpSolverInterface fim;
-      std::string fn = mpsDir+"exmip1";
-      fim.readMps(fn.c_str(),"mps");
+      OsiUnitTest::loadExmip1(fim, mpsDir);
       fim.initialSolve();
       int numberRows = fim.getModelPtr()->numberRows();
       int * rowStatus = new int[numberRows];
@@ -603,7 +612,9 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
 
 
   // Test add/delete columns
-  {    
+  if (!haveP0033)
+    skippedNoSampleData("add/delete columns");
+  else {
     OsiClpSolverInterface m;
     std::string fn = mpsDir+"p0033";
     m.readMps(fn.c_str(),"mps");
@@ -637,7 +648,9 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
   }
 
   // Test branch and bound
-  {    
+  if (!haveP0033)
+    skippedNoSampleData("branch and bound");
+  else {
     OsiClpSolverInterface m;
     std::string fn = mpsDir+"p0033";
     m.readMps(fn.c_str(),"mps");
@@ -680,8 +693,7 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
   // Test infeasible bounds
   {
     OsiClpSolverInterface solver;
-    std::string fn = mpsDir+"exmip1";
-    solver.readMps(fn.c_str(),"mps");
+    OsiUnitTest::loadExmip1(solver, mpsDir);
     int index[]={0};
     double value[]={1.0,0.0};
     solver.setColSetBounds(index,index+1,value);
@@ -691,7 +703,9 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
   }
 
   // Build a model
-  {    
+  if (!haveP0033)
+    skippedNoSampleData("build a model");
+  else {
     OsiClpSolverInterface model;
     std::string fn = mpsDir+"p0033";
     model.readMps(fn.c_str(),"mps");
@@ -821,7 +835,9 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
   }
 
   // Solve an lp by hand
-  {    
+  if (!haveP0033)
+    skippedNoSampleData("solve an lp by hand");
+  else {
     OsiClpSolverInterface m;
     std::string fn = mpsDir+"p0033";
     m.readMps(fn.c_str(),"mps");
@@ -1057,7 +1073,9 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
 # endif
 
   // Solve an lp when interface is on
-  {    
+  if (!haveP0033)
+    skippedNoSampleData("solve an lp when interface is on");
+  else {
     OsiClpSolverInterface m;
     std::string fn = mpsDir+"p0033";
     m.readMps(fn.c_str(),"mps");
