@@ -381,6 +381,48 @@ Clp_chgObjCoefficients(Clp_Simplex *model, const double *objIn)
 {
   model->model_->chgObjCoefficients(objIn);
 }
+/* Change the lower bound of one row */
+void CLP_LINKAGE
+Clp_setRowLower(Clp_Simplex *model, int iRow, double value)
+{
+  model->model_->setRowLower(iRow, value);
+}
+/* Change the upper bound of one row */
+void CLP_LINKAGE
+Clp_setRowUpper(Clp_Simplex *model, int iRow, double value)
+{
+  model->model_->setRowUpper(iRow, value);
+}
+/* Change both bounds of one row */
+void CLP_LINKAGE
+Clp_setRowBounds(Clp_Simplex *model, int iRow, double lower, double upper)
+{
+  model->model_->setRowBounds(iRow, lower, upper);
+}
+/* Change the lower bound of one column */
+void CLP_LINKAGE
+Clp_setColumnLower(Clp_Simplex *model, int iColumn, double value)
+{
+  model->model_->setColumnLower(iColumn, value);
+}
+/* Change the upper bound of one column */
+void CLP_LINKAGE
+Clp_setColumnUpper(Clp_Simplex *model, int iColumn, double value)
+{
+  model->model_->setColumnUpper(iColumn, value);
+}
+/* Change both bounds of one column */
+void CLP_LINKAGE
+Clp_setColumnBounds(Clp_Simplex *model, int iColumn, double lower, double upper)
+{
+  model->model_->setColumnBounds(iColumn, lower, upper);
+}
+/* Change the objective coefficient of one column */
+void CLP_LINKAGE
+Clp_setObjCoefficient(Clp_Simplex *model, int iColumn, double value)
+{
+  model->model_->setObjectiveCoefficient(iColumn, value);
+}
 /* Change matrix coefficients */
 void CLP_LINKAGE
 Clp_modifyCoefficient(Clp_Simplex *model, int row, int column, double newElement,

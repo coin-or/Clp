@@ -156,6 +156,24 @@ CLPLIB_EXPORT void CLP_LINKAGE Clp_chgColumnLower(Clp_Simplex *model, const doub
 CLPLIB_EXPORT void CLP_LINKAGE Clp_chgColumnUpper(Clp_Simplex *model, const double *columnUpper);
 /** Change objective coefficients */
 CLPLIB_EXPORT void CLP_LINKAGE Clp_chgObjCoefficients(Clp_Simplex *model, const double *objIn);
+/** Change the lower bound of one row (0 <= iRow < number of rows).
+    Use -DBL_MAX (or any value below -1.0e27) for minus infinity. */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setRowLower(Clp_Simplex *model, int iRow, double value);
+/** Change the upper bound of one row (0 <= iRow < number of rows).
+    Use DBL_MAX (or any value above 1.0e27) for infinity. */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setRowUpper(Clp_Simplex *model, int iRow, double value);
+/** Change both bounds of one row (0 <= iRow < number of rows) */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setRowBounds(Clp_Simplex *model, int iRow, double lower, double upper);
+/** Change the lower bound of one column (0 <= iColumn < number of columns).
+    Use -DBL_MAX (or any value below -1.0e27) for minus infinity. */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setColumnLower(Clp_Simplex *model, int iColumn, double value);
+/** Change the upper bound of one column (0 <= iColumn < number of columns).
+    Use DBL_MAX (or any value above 1.0e27) for infinity. */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setColumnUpper(Clp_Simplex *model, int iColumn, double value);
+/** Change both bounds of one column (0 <= iColumn < number of columns) */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setColumnBounds(Clp_Simplex *model, int iColumn, double lower, double upper);
+/** Change the objective coefficient of one column (0 <= iColumn < number of columns) */
+CLPLIB_EXPORT void CLP_LINKAGE Clp_setObjCoefficient(Clp_Simplex *model, int iColumn, double value);
 /** Change matrix coefficients */
 CLPLIB_EXPORT void CLP_LINKAGE Clp_modifyCoefficient(Clp_Simplex *model, int row, int column, double newElement,
   int keepZero);
