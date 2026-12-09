@@ -416,8 +416,15 @@ public:
     return intParam_[ClpMaxNumIteration];
   }
   void setMaximumIterations(int value);
-  /// Maximum time in seconds (from when set called)
+  /// Maximum time in seconds (from when set called), as set; -1.0 if none
   inline double maximumSeconds() const
+  {
+    return dblParam_[ClpMaxSeconds] >= 0.0
+      ? dblParam_[ClpMaxSeconds] - dblParam_[ClpStartSeconds] : -1.0;
+  }
+  /** CPU time (CoinCpuTime()) at which to stop, i.e. maximumSeconds() plus the
+      CPU time when it was set; -1.0 if none.  Same as getDblParam(ClpMaxSeconds). */
+  inline double maximumTotalSeconds() const
   {
     return dblParam_[ClpMaxSeconds];
   }
