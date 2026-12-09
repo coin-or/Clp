@@ -5183,7 +5183,7 @@ void OsiClpSolverInterface::writeMps(const char *filename,
 }
 
 int OsiClpSolverInterface::writeMpsNative(const char *filename,
-  const char **rowNames, const char **columnNames,
+  const char *const *rowNames, const char *const *columnNames,
   int formatType, int numberAcross, double objSense) const
 {
   int returnCode;

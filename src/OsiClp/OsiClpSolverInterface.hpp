@@ -1013,7 +1013,7 @@ public:
       Returns non-zero on I/O error
   */
   virtual int writeMpsNative(const char *filename,
-    const char **rowNames, const char **columnNames,
+    const char *const *rowNames, const char *const *columnNames,
     int formatType = 0, int numberAcross = 2,
     double objSense = 0.0) const;
   virtual int writeBasisNative(const char *filename) const;
