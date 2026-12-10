@@ -87,7 +87,7 @@ public:
   //@{
 
   ClpParam *operator[](std::size_t idx){
-     return getParam(idx);
+     return getParam(static_cast<int>(idx));
   }
    
   /*! \name Functions for Setting Up Parameters
