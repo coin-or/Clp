@@ -3803,6 +3803,13 @@ int ClpSimplex::initialSolve(ClpSolve &options)
         // solve
         model2->setPerturbation(100);
         model2->reducedGradient(1);
+        if (model2->status() == 10) {
+          // Reduced gradient gave up ("try other algorithm"), e.g. because it
+          // looped on an infeasible problem.  Start again from phase 0, which
+          // first solves the feasibility problem when the status is unknown.
+          model2->setProblemStatus(-1);
+          model2->reducedGradient(0);
+        }
       }
     }
 
@@ -4047,9 +4054,11 @@ int ClpSimplex::initialSolve(ClpSolve &options)
   std::string statusMessage[] = { "Unknown", "Optimal", "PrimalInfeasible", "DualInfeasible", "Stopped",
     "Errors", "User stopped" };
   assert(finalStatus >= -1 && finalStatus <= 5);
+  // never index past statusMessage in a release build
+  const int iStatusMessage = (finalStatus >= -1 && finalStatus <= 5) ? finalStatus + 1 : 0;
   numberIterations_ = numberIterations;
   handler_->message(CLP_TIMING, messages_)
-    << statusMessage[finalStatus + 1] << objectiveValue() << numberIterations << time2 - time1;
+    << statusMessage[iStatusMessage] << objectiveValue() << numberIterations << time2 - time1;
   handler_->printing(presolve == ClpSolve::presolveOn)
     << timePresolve;
   handler_->printing(timeIdiot != 0.0)
