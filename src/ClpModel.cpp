@@ -135,6 +135,7 @@ ClpModel::ClpModel(bool emptyMessages)
   dblParam_[ClpMaxSeconds] = -1.0;
   dblParam_[ClpMaxWallSeconds] = -1.0;
   dblParam_[ClpPresolveTolerance] = 1.0e-8;
+  dblParam_[ClpStartSeconds] = 0.0;
 
 #ifndef CLP_NO_STD
   strParam_[ClpProbName] = "ClpDefaultName";
@@ -751,6 +752,7 @@ void ClpModel::gutsOfCopy(const ClpModel &rhs, int trueCopy)
   dblParam_[ClpMaxSeconds] = rhs.dblParam_[ClpMaxSeconds];
   dblParam_[ClpMaxWallSeconds] = rhs.dblParam_[ClpMaxWallSeconds];
   dblParam_[ClpPresolveTolerance] = rhs.dblParam_[ClpPresolveTolerance];
+  dblParam_[ClpStartSeconds] = rhs.dblParam_[ClpStartSeconds];
 #ifndef CLP_NO_STD
 
   strParam_[ClpProbName] = rhs.strParam_[ClpProbName];
@@ -1081,8 +1083,9 @@ bool ClpModel::setDblParam(ClpDblParam key, double value)
     break;
 
   case ClpMaxSeconds:
+    dblParam_[ClpStartSeconds] = CoinCpuTime();
     if (value >= 0)
-      value += CoinCpuTime();
+      value += dblParam_[ClpStartSeconds];
     else
       value = -1.0;
     break;
@@ -2798,8 +2801,11 @@ void ClpModel::setMaximumIterations(int value)
 }
 void ClpModel::setMaximumSeconds(double value)
 {
+  // Store the CPU time at which to stop, and when the limit was set, so
+  // that maximumSeconds() can return the limit as set (Clp #141)
+  dblParam_[ClpStartSeconds] = CoinCpuTime();
   if (value >= 0)
-    dblParam_[ClpMaxSeconds] = value + CoinCpuTime();
+    dblParam_[ClpMaxSeconds] = value + dblParam_[ClpStartSeconds];
   else
     dblParam_[ClpMaxSeconds] = -1.0;
 }
@@ -4114,6 +4120,7 @@ ClpModel::ClpModel(const ClpModel *rhs,
   dblParam_[ClpMaxSeconds] = rhs->dblParam_[ClpMaxSeconds];
   dblParam_[ClpMaxWallSeconds] = rhs->dblParam_[ClpMaxWallSeconds];
   dblParam_[ClpPresolveTolerance] = rhs->dblParam_[ClpPresolveTolerance];
+  dblParam_[ClpStartSeconds] = rhs->dblParam_[ClpStartSeconds];
 #ifndef CLP_NO_STD
   strParam_[ClpProbName] = rhs->strParam_[ClpProbName];
 #endif

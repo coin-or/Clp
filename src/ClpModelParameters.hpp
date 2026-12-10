@@ -63,6 +63,10 @@ enum ClpDblParam {
   ClpMaxWallSeconds,
   /// Tolerance to use in presolve
   ClpPresolveTolerance,
+  /** CPU time (CoinCpuTime()) when the time limit was last set.  ClpMaxSeconds
+      holds the CPU time at which to stop (limit + this); read-only for
+      setDblParam. */
+  ClpStartSeconds,
   /** Just a marker, so that we can allocate a static sized array to store
          parameters. */
   ClpLastDblParam

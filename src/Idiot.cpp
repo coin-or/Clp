@@ -362,7 +362,7 @@ bool Idiot::stopRequested()
     model_->setProblemStatus(3);
     double wallLimit;
     model_->getDblParam(ClpMaxWallSeconds, wallLimit);
-    const double cpuLimit = model_->maximumSeconds();
+    const double cpuLimit = model_->maximumTotalSeconds();
     model_->setSecondaryStatus(
       (cpuLimit >= 0.0 && CoinCpuTime() >= cpuLimit)
         || (wallLimit >= 0.0 && CoinWallclockTime() >= wallLimit) ? 9 : 0);
