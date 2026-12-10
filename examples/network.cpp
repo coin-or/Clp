@@ -39,10 +39,16 @@ int main(int argc, const char *argv[])
      int problem;
      char temp[100];
      // read and skip
-     fscanf(fp, "%s", temp);
-     assert(!strcmp(temp, "BEGIN"));
-     fscanf(fp, "%*s %*s %d %d %*s %*s %d %*s", &problem, &numberRows,
-            &numberColumns);
+     if (fscanf(fp, "%99s", temp) != 1 || strcmp(temp, "BEGIN")) {
+          fprintf(stderr, "Unable to find BEGIN\n");
+          exit(2);
+     }
+     if (fscanf(fp, "%*s %*s %d %d %*s %*s %d %*s", &problem, &numberRows,
+                &numberColumns) != 3 || numberRows <= 0 || numberColumns <= 0
+         || numberColumns > COIN_INT_MAX / 2 - 1) {
+          fprintf(stderr, "Bad problem line (numbers of nodes and arcs)\n");
+          exit(2);
+     }
      // scan down to SUPPLY
      while (fgets(temp, 100, fp)) {
           if (!strncmp(temp, "SUPPLY", 6))
@@ -66,7 +72,10 @@ int main(int argc, const char *argv[])
           int value;
           if (!strncmp(temp, "ARCS", 4))
                break;
-          sscanf(temp, "%d %d", &row, &value);
+          if (sscanf(temp, "%d %d", &row, &value) != 2 || row < 1 || row > numberRows) {
+               fprintf(stderr, "Bad SUPPLY line: %s", temp);
+               exit(2);
+          }
           upper[row-1] = -value;
           lower[row-1] = -value;
      }
@@ -80,6 +89,7 @@ int main(int argc, const char *argv[])
      int * ub = new int[2*numberColumns];
      int * cost = new int[2*numberColumns];
      // ***** Remember to convert to C notation
+     const int maximumColumns = 2 * numberColumns;
      numberColumns = 0;
      while (fgets(temp, 100, fp)) {
           int iHead;
@@ -88,7 +98,12 @@ int main(int argc, const char *argv[])
           int iCost;
           if (!strncmp(temp, "DEMAND", 6))
                break;
-          sscanf(temp, "%d %d %d %d", &iHead, &iTail, &iCost, &iUb);
+          if (numberColumns == maximumColumns
+              || sscanf(temp, "%d %d %d %d", &iHead, &iTail, &iCost, &iUb) != 4
+              || iHead < 1 || iHead > numberRows || iTail < 1 || iTail > numberRows) {
+               fprintf(stderr, "Bad (or too many) ARCS line: %s", temp);
+               exit(2);
+          }
           iHead--;
           iTail--;
           head[numberColumns] = iHead;
@@ -107,7 +122,10 @@ int main(int argc, const char *argv[])
           int value;
           if (!strncmp(temp, "END", 3))
                break;
-          sscanf(temp, "%d %d", &row, &value);
+          if (sscanf(temp, "%d %d", &row, &value) != 2 || row < 1 || row > numberRows) {
+               fprintf(stderr, "Bad DEMAND line: %s", temp);
+               exit(2);
+          }
           upper[row-1] = value;
           lower[row-1] = value;
      }
