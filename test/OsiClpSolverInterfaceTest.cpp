@@ -1429,7 +1429,45 @@ OsiClpSolverInterfaceUnitTest(const std::string & mpsDir, const std::string & ne
     delete [] pivots;
   }
 
-  // Do common solverInterface testing 
+  /*
+    tightenBounds() must not call a feasible model infeasible.  Row 1 is
+    1.0000000004440892e-6 x0 + 1e-6 x1 <= 1e-6, as preprocessing left a row
+    of gus-sch_mr8 (Cbc #840).  Row 0 forces x0 to 1, so the column pass
+    raises row 1's minimum activity 4.4e-16 over its bound; dividing that by
+    the 1e-6 coefficient of x1 gave x1 an upper bound of -1.  x0 = 1, x1 = 0
+    satisfies both rows to within 1e-15.
+  */
+  {
+    OsiClpSolverInterface m;
+    m.messageHandler()->setLogLevel(0);
+    int start[] = { 0, 2, 3 };
+    int length[] = { 2, 1 };
+    int index[] = { 0, 1, 1 };
+    double element[] = { 1.0, 1.0000000004440892e-6, 1.0e-6 };
+    CoinPackedMatrix matrix(true, 2, 2, 3, element, index, start, length);
+    double inf = m.getInfinity();
+    double colLower[] = { 0.0, 0.0 };
+    double colUpper[] = { 1.0, 1.0 };
+    double objective[] = { 0.0, -1.0 };
+    double rowLower[] = { 1.0, -inf };
+    double rowUpper[] = { inf, 1.0e-6 };
+    m.loadProblem(matrix, colLower, colUpper, objective, rowLower, rowUpper);
+    m.setInteger(0);
+    m.setInteger(1);
+    {
+      OsiClpSolverInterface lp(m);
+      lp.initialSolve();
+      OSIUNITTEST_ASSERT_ERROR(lp.isProvenOptimal(), {}, "clp", "tightenBounds round-off: LP is feasible");
+    }
+    int nTightened = m.tightenBounds();
+    OSIUNITTEST_ASSERT_ERROR(nTightened >= 0, {}, "clp", "tightenBounds round-off: no false infeasibility");
+    const double *lower = m.getColLower();
+    const double *upper = m.getColUpper();
+    OSIUNITTEST_ASSERT_ERROR(lower[0] <= 1.0 && upper[0] >= 1.0 && lower[1] <= 0.0 && upper[1] >= 0.0,
+      {}, "clp", "tightenBounds round-off: keeps x0 = 1, x1 = 0");
+  }
+
+  // Do common solverInterface testing
   {
     OsiClpSolverInterface m;
     OsiSolverInterfaceCommonUnitTest(&m, mpsDir, netlibDir);
