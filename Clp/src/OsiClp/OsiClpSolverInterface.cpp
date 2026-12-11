@@ -9274,6 +9274,16 @@ void OsiClpSolverInterface::restoreBaseModel(int numberRows)
     OsiSolverInterface::restoreBaseModel(numberRows);
   }
 }
+/* Row slack for the integer bound tightening in tightenBounds().  down[] and
+   up[] can pass a row bound by round-off: the row check accepts that within
+   its tolerance, and tightening earlier columns adds to them.  Divided by a
+   small coefficient, such a slack gives a negative gap and a false
+   infeasibility, so a slack that is negative only within that tolerance
+   counts as 0. */
+static inline double tightenSlack(double slack, double allowance)
+{
+  return (slack < 0.0 && slack >= -allowance) ? 0.0 : slack;
+}
 // Tighten bounds - lightweight
 int OsiClpSolverInterface::tightenBounds(int lightweight)
 {
@@ -9544,7 +9554,8 @@ int OsiClpSolverInterface::tightenBounds(int lightweight)
           if ((type[iRow] & 1) == 0) {
             // has to be at most something
             if (down[iRow] + value * gap > rowUpper[iRow] + tolerance) {
-              double newGap = (rowUpper[iRow] - down[iRow]) / value;
+              double newGap = tightenSlack(rowUpper[iRow] - down[iRow],
+                                tolerance + 1.0e-8 * sum[iRow]) / value;
               // adjust
               newGap += 1.0e-10 * sum[iRow];
               newGap = floor(newGap);
@@ -9557,7 +9568,8 @@ int OsiClpSolverInterface::tightenBounds(int lightweight)
           if ((type[iRow] & 2) == 0) {
             // has to be at least something
             if (up[iRow] - value * gap < rowLower[iRow] - tolerance) {
-              double newGap = (up[iRow] - rowLower[iRow]) / value;
+              double newGap = tightenSlack(up[iRow] - rowLower[iRow],
+                                tolerance + 1.0e-8 * sum[iRow]) / value;
               // adjust
               newGap += 1.0e-10 * sum[iRow];
               newGap = floor(newGap);
@@ -9571,7 +9583,8 @@ int OsiClpSolverInterface::tightenBounds(int lightweight)
           if ((type[iRow] & 1) == 0) {
             // has to be at least something
             if (down[iRow] - value * gap > rowUpper[iRow] + tolerance) {
-              double newGap = -(rowUpper[iRow] - down[iRow]) / value;
+              double newGap = -tightenSlack(rowUpper[iRow] - down[iRow],
+                                 tolerance + 1.0e-8 * sum[iRow]) / value;
               // adjust
               newGap += 1.0e-10 * sum[iRow];
               newGap = floor(newGap);
@@ -9584,7 +9597,8 @@ int OsiClpSolverInterface::tightenBounds(int lightweight)
           if ((type[iRow] & 2) == 0) {
             // has to be at most something
             if (up[iRow] + value * gap < rowLower[iRow] - tolerance) {
-              double newGap = -(up[iRow] - rowLower[iRow]) / value;
+              double newGap = -tightenSlack(up[iRow] - rowLower[iRow],
+                                 tolerance + 1.0e-8 * sum[iRow]) / value;
               // adjust
               newGap += 1.0e-10 * sum[iRow];
               newGap = floor(newGap);
