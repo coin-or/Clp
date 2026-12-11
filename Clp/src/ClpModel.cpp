@@ -3794,9 +3794,11 @@ int ClpModel::writeMps(const char *filename,
   // Get multiplier for objective function - default 1.0
   double *objective = new double[numberColumns_];
   CoinMemcpyN(getObjCoefficients(), numberColumns_, objective);
+  double objOffset = objectiveOffset();
   if (objSense * getObjSense() < 0.0) {
     for (int i = 0; i < numberColumns_; ++i)
       objective[i] = -objective[i];
+    objOffset = -objOffset;
   }
   // get names
   const char *const *const rowNames = rowNamesAsChar();
@@ -3812,7 +3814,7 @@ int ClpModel::writeMps(const char *filename,
     columnNames, rowNames);
   // Pass in array saying if each variable integer
   writer.copyInIntegerInformation(integerInformation());
-  writer.setObjectiveOffset(objectiveOffset());
+  writer.setObjectiveOffset(objOffset);
   // set name
   writer.setProblemName(problemName().c_str());
   delete[] objective;
