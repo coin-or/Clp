@@ -1839,35 +1839,45 @@ ClpSimplexOther::crunch(double *rhs, int *whichRow, int *whichColumn,
   const double *objective = this->objective();
   double *solution = columnActivity_;
   if (!takeOutSome) {
-    for (iColumn = 0; iColumn < numberColumns_; iColumn++) {
-      double lower = columnLower_[iColumn];
-      double upper = columnUpper_[iColumn];
-      if (upper > lower || getColumnStatus(iColumn) == ClpSimplex::basic) {
-	backColumn[iColumn] = numberColumns2;
-	whichColumn[numberColumns2++] = iColumn;
-	for (CoinBigIndex j = columnStart[iColumn];
-	     j < columnStart[iColumn] + columnLength[iColumn]; j++) {
-	  int iRow = row[j];
-	  int n = whichRow[iRow];
-	  if (n == 0 && element[j])
-	    whichRow[iRow] = -iColumn - 1;
-	  else if (n < 0)
-	    whichRow[iRow] = 2;
-	}
-      } else {
-	// fixed
-	backColumn[iColumn] = -1;
-	solution[iColumn] = upper;
-	if (upper) {
-	  offset += objective[iColumn] * upper;
+    if ((moreSpecialOptions2_&2)==0) {
+      for (iColumn = 0; iColumn < numberColumns_; iColumn++) {
+	double lower = columnLower_[iColumn];
+	double upper = columnUpper_[iColumn];
+	if (upper > lower || getColumnStatus(iColumn) == ClpSimplex::basic) {
+	  backColumn[iColumn] = numberColumns2;
+	  whichColumn[numberColumns2++] = iColumn;
 	  for (CoinBigIndex j = columnStart[iColumn];
 	       j < columnStart[iColumn] + columnLength[iColumn]; j++) {
 	    int iRow = row[j];
-	    double value = element[j];
-	    rhs[iRow] += upper * value;
+	    int n = whichRow[iRow];
+	    if (n == 0 && element[j])
+	      whichRow[iRow] = -iColumn - 1;
+	    else if (n < 0)
+	      whichRow[iRow] = 2;
+	  }
+	} else {
+	  // fixed
+	  backColumn[iColumn] = -1;
+	  solution[iColumn] = upper;
+	  if (upper) {
+	    offset += objective[iColumn] * upper;
+	    for (CoinBigIndex j = columnStart[iColumn];
+		 j < columnStart[iColumn] + columnLength[iColumn]; j++) {
+	      int iRow = row[j];
+	      double value = element[j];
+	      rhs[iRow] += upper * value;
+	    }
 	  }
 	}
       }
+    } else {
+      // dummy
+      for (iColumn = 0; iColumn < numberColumns_; iColumn++) {
+	backColumn[iColumn] = numberColumns2;
+	whichColumn[numberColumns2++] = iColumn;
+      }
+      for (int i=0;i<numberRows_;i++)
+	whichRow[i]=2;
     }
   } else {
     for (iColumn = 0; iColumn < numberColumns_; iColumn++) {

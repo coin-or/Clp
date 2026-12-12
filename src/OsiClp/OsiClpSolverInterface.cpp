@@ -3103,6 +3103,11 @@ void OsiClpSolverInterface::solveFromHotStart()
       assert(!modelPtr_->problemStatus());
     }
 #endif
+    if (smallModel_->rowScale()&&smallModel_->numberRows()==modelPtr_->numberRows()) {
+      // correct duals
+      memcpy(modelPtr_->dualRowSolution(),smallModel_->dualRowSolution(),
+	     modelPtr_->numberRows()*sizeof(double));
+    }
     modelPtr_->setNumberIterations(smallModel_->numberIterations());
     // and back bounds
     CoinMemcpyN(saveLower, number, smallModel_->lowerRegion());

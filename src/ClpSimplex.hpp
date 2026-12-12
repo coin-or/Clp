@@ -1478,7 +1478,8 @@ public:
   }
   /** Return yet more special options
       These are only used within a single solve 
-         1 bit - tried unflagging once 
+         1 bit - tried unflagging once
+	 2 bit - don't do any crunching in CbcNode
   */
 
   inline int moreSpecialOptions2() const
