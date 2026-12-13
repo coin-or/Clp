@@ -1452,6 +1452,44 @@ void ClpSimplexUnitTest(const std::string &dirSample)
 
   CoinRelFltEq eq(0.000001);
 
+  // Test objective offsets when writing MPS with a different objective sense.
+  {
+    const CoinBigIndex start[] = { 0, 1 };
+    const int row[] = { 0 };
+    const double element[] = { 1.0 };
+    const double lower[] = { 0.0 }, upper[] = { 4.0 }, objective[] = { 2.0 };
+    const double rowLower[] = { 1.0 }, rowUpper[] = { 3.0 };
+    ClpSimplex model;
+    model.setLogLevel(0);
+    model.loadProblem(1, 1, start, row, element, lower, upper, objective,
+      rowLower, rowUpper);
+    model.setObjectiveOffset(7.0);
+    for (int direction = -1; direction <= 1; direction += 2) {
+      model.setOptimizationDirection(direction);
+      for (int sense = -1; sense <= 1; ++sense) {
+        double multiplier = sense == -direction ? -1.0 : 1.0;
+        for (int format = 0; format < 3; ++format) {
+          const char *filename = "clp-objective-offset.mps";
+          int status = model.writeMps(filename, format, 2, sense);
+          assert(!status);
+          ClpSimplex roundTrip;
+          roundTrip.setLogLevel(0);
+          status = roundTrip.readMps(filename);
+          assert(!status);
+          std::remove(filename);
+          assert(eq(roundTrip.objective()[0], multiplier * 2.0));
+          assert(eq(roundTrip.objectiveOffset(), multiplier * 7.0));
+          roundTrip.primal();
+          assert(roundTrip.isProvenOptimal());
+          assert(eq(roundTrip.objectiveValue(), multiplier > 0.0 ? -5.0 : 1.0));
+          assert(eq(roundTrip.primalColumnSolution()[0], multiplier > 0.0 ? 1.0 : 3.0));
+        }
+      }
+    }
+    assert(eq(model.objective()[0], 2.0));
+    assert(eq(model.objectiveOffset(), 7.0));
+  }
+
   // Test objective constants in LP output, which defaults to minimization.
   {
     const CoinBigIndex start[] = { 0, 1 };
