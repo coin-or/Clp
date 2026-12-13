@@ -8288,8 +8288,9 @@ void ClpSimplex::writeLp(const char *filename,
   // Get multiplier for objective function - default 1.0
   double *objective = new double[numcols];
   const double *curr_obj = getObjCoefficients();
-  // CoinLpIO writes an additive constant, while Clp subtracts its offset.
-  double offset = -objectiveOffset();
+  // CoinLpIO stores the offset as Clp does (objective = c.x - offset) and
+  // writes minus it as the constant, so pass it unchanged.
+  double offset = objectiveOffset();
 
   //if(getObjSense() * objSense < 0.0) {
   double locObjSense = (objSense == 0 ? 1 : objSense);

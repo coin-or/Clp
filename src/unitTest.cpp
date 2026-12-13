@@ -1477,21 +1477,10 @@ void ClpSimplexUnitTest(const std::string &dirSample)
         int status = reloaded.readLp("objectiveOffset.lp");
         remove("objectiveOffset.lp");
         assert(!status);
-	/* was
-        assert(!eq(reloaded.objectiveOffset(), sense * model.objectiveOffset()));
-	but changes to offsets in .lp makes this fail
-	*/
-        if(!eq(reloaded.objectiveOffset(), sense * model.objectiveOffset()))
-	  fprintf(stderr,"a.lp error sense %g reloaded.offset %g model %g\n",
-		  sense,reloaded.objectiveOffset(),
-		  model.objectiveOffset());
+        assert(eq(reloaded.objectiveOffset(), sense * model.objectiveOffset()));
         reloaded.initialSolve();
         assert(reloaded.isProvenOptimal());
-        //assert(eq(reloaded.objectiveValue(), sense * model.objectiveValue()));
-        if(!eq(reloaded.objectiveOffset(), sense * model.objectiveOffset()))
-	  fprintf(stderr,"a.lp error sense %g reloaded.offset %g model %g\n",
-		  sense,reloaded.objectiveOffset(),
-		  model.objectiveOffset());
+        assert(eq(reloaded.objectiveValue(), sense * model.objectiveValue()));
         assert(eq(reloaded.primalColumnSolution()[0], model.primalColumnSolution()[0]));
       }
     }
