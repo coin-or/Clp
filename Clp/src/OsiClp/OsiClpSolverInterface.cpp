@@ -7367,6 +7367,9 @@ void OsiClpSolverInterface::getBInvCol(int col, double *vec) const
 void OsiClpSolverInterface::getBasics(int *index) const
 {
   //assert (modelPtr_->solveType()==2||(specialOptions_&1)!=0);
+  // No rows, so no basic variables (and Clp has no pivot array to copy).
+  if (!modelPtr_->numberRows())
+    return;
   assert(index);
   if (modelPtr_->pivotVariable()) {
     CoinMemcpyN(modelPtr_->pivotVariable(), modelPtr_->numberRows(), index);
