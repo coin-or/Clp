@@ -4181,10 +4181,18 @@ bool OsiClpSolverInterface::isFreeBinary(int colNumber) const
 const char *
 OsiClpSolverInterface::getColType(bool refresh) const
 {
+  const int numCols = getNumCols();
+  if (columnType_ && columnTypeSize_ != numCols) {
+    // Columns were added or deleted, or another problem was loaded
+    delete[] columnType_;
+    columnType_ = NULL;
+    columnTypeSize_ = 0;
+  }
   if (!columnType_ || refresh) {
-    const int numCols = getNumCols();
-    if (!columnType_)
+    if (!columnType_) {
       columnType_ = new char[numCols];
+      columnTypeSize_ = numCols;
+    }
     if (integerInformation_ == NULL) {
       memset(columnType_, 0, numCols);
     } else {
