@@ -1410,6 +1410,44 @@ void ClpSimplexUnitTest(const std::string &dirSample)
 
   CoinRelFltEq eq(0.000001);
 
+  // Test objective offsets when writing MPS with a different objective sense.
+  {
+    const CoinBigIndex start[] = { 0, 1 };
+    const int row[] = { 0 };
+    const double element[] = { 1.0 };
+    const double lower[] = { 0.0 }, upper[] = { 4.0 }, objective[] = { 2.0 };
+    const double rowLower[] = { 1.0 }, rowUpper[] = { 3.0 };
+    ClpSimplex model;
+    model.setLogLevel(0);
+    model.loadProblem(1, 1, start, row, element, lower, upper, objective,
+      rowLower, rowUpper);
+    model.setObjectiveOffset(7.0);
+    for (int direction = -1; direction <= 1; direction += 2) {
+      model.setOptimizationDirection(direction);
+      for (int sense = -1; sense <= 1; ++sense) {
+        double multiplier = sense == -direction ? -1.0 : 1.0;
+        for (int format = 0; format < 3; ++format) {
+          const char *filename = "clp-objective-offset.mps";
+          int status = model.writeMps(filename, format, 2, sense);
+          assert(!status);
+          ClpSimplex roundTrip;
+          roundTrip.setLogLevel(0);
+          status = roundTrip.readMps(filename);
+          assert(!status);
+          std::remove(filename);
+          assert(eq(roundTrip.objective()[0], multiplier * 2.0));
+          assert(eq(roundTrip.objectiveOffset(), multiplier * 7.0));
+          roundTrip.primal();
+          assert(roundTrip.isProvenOptimal());
+          assert(eq(roundTrip.objectiveValue(), multiplier > 0.0 ? -5.0 : 1.0));
+          assert(eq(roundTrip.primalColumnSolution()[0], multiplier > 0.0 ? 1.0 : 3.0));
+        }
+      }
+    }
+    assert(eq(model.objective()[0], 2.0));
+    assert(eq(model.objectiveOffset(), 7.0));
+  }
+
   {
     ClpSimplex solution;
 
@@ -2366,14 +2404,22 @@ void ClpSimplexUnitTest(const std::string &dirSample)
       int problem;
       char temp[100];
       // read and skip
-      int x = fscanf(fp, "%s", temp);
-      if (x < 0)
+      int x = fscanf(fp, "%99s", temp);
+      if (x < 1)
         throw("bad fscanf");
       assert(!strcmp(temp, "BEGIN"));
       x = fscanf(fp, "%*s %*s %d %d %*s %*s %d %*s", &problem, &numberRows,
         &numberColumns);
-      if (x < 0)
+      if (x < 3)
         throw("bad fscanf");
+      // The arrays below are sized from these counts, and the row numbers
+      // read below index them, so check both (Clp #200)
+      if (numberRows <= 0 || numberColumns <= 0
+        || numberColumns > COIN_INT_MAX / 2 - 1) {
+        fprintf(stderr, "Bad numbers of nodes and arcs (%d, %d) in %s\n",
+          numberRows, numberColumns, fn.c_str());
+        exit(2);
+      }
       // scan down to SUPPLY
       while (fgets(temp, 100, fp)) {
         if (!strncmp(temp, "SUPPLY", 6))
@@ -2397,7 +2443,10 @@ void ClpSimplexUnitTest(const std::string &dirSample)
         int value;
         if (!strncmp(temp, "ARCS", 4))
           break;
-        sscanf(temp, "%d %d", &row, &value);
+        if (sscanf(temp, "%d %d", &row, &value) != 2 || row < 1 || row > numberRows) {
+          fprintf(stderr, "Bad SUPPLY line in %s: %s", fn.c_str(), temp);
+          exit(2);
+        }
         upper[row - 1] = -value;
         lower[row - 1] = -value;
       }
@@ -2411,6 +2460,7 @@ void ClpSimplexUnitTest(const std::string &dirSample)
       int *ub = new int[2 * numberColumns];
       int *cost = new int[2 * numberColumns];
       // ***** Remember to convert to C notation
+      const int maximumColumns = 2 * numberColumns;
       numberColumns = 0;
       while (fgets(temp, 100, fp)) {
         int iHead;
@@ -2419,7 +2469,12 @@ void ClpSimplexUnitTest(const std::string &dirSample)
         int iCost;
         if (!strncmp(temp, "DEMAND", 6))
           break;
-        sscanf(temp, "%d %d %d %d", &iHead, &iTail, &iCost, &iUb);
+        if (numberColumns == maximumColumns
+          || sscanf(temp, "%d %d %d %d", &iHead, &iTail, &iCost, &iUb) != 4
+          || iHead < 1 || iHead > numberRows || iTail < 1 || iTail > numberRows) {
+          fprintf(stderr, "Bad (or too many) ARCS line in %s: %s", fn.c_str(), temp);
+          exit(2);
+        }
         iHead--;
         iTail--;
         head[numberColumns] = iHead;
@@ -2438,7 +2493,10 @@ void ClpSimplexUnitTest(const std::string &dirSample)
         int value;
         if (!strncmp(temp, "END", 3))
           break;
-        sscanf(temp, "%d %d", &row, &value);
+        if (sscanf(temp, "%d %d", &row, &value) != 2 || row < 1 || row > numberRows) {
+          fprintf(stderr, "Bad DEMAND line in %s: %s", fn.c_str(), temp);
+          exit(2);
+        }
         upper[row - 1] = value;
         lower[row - 1] = value;
       }
