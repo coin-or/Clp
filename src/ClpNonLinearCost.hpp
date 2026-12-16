@@ -6,6 +6,8 @@
 #define ClpNonLinearCost_H
 
 #include "CoinPragma.hpp"
+#include "ClpSimplex.hpp"
+#include <cassert>
 
 class ClpSimplex;
 class CoinIndexedVector;

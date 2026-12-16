@@ -10,6 +10,12 @@
 #ifndef ClpSolve_H
 #define ClpSolve_H
 
+#include "ClpConfig.h"
+#include <cstdio>
+#include <cstdlib>
+
+class ClpSimplex;
+
 /**
     This is a very simple class to guide algorithms.  It is used to tidy up
     passing parameters to initialSolve and maybe for output from that

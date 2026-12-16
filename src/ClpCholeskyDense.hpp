@@ -8,6 +8,7 @@
 #define ClpCholeskyDense_H
 
 #include "ClpCholeskyBase.hpp"
+#include "CoinHelperFunctions.hpp"
 class ClpMatrixBase;
 
 class CLPLIB_EXPORT ClpCholeskyDense : public ClpCholeskyBase {

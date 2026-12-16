@@ -5,6 +5,8 @@
 #ifndef ClpObjective_H
 #define ClpObjective_H
 
+#include "ClpConfig.h"
+
 //#############################################################################
 class ClpSimplex;
 class ClpModel;

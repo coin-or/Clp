@@ -8,6 +8,7 @@
 #include "CoinPragma.hpp"
 
 #include "ClpPackedMatrix.hpp"
+#include "ClpSimplex.hpp"
 class ClpSimplex;
 /** This implements  a dynamic matrix when we have a limit on the number of
     "interesting rows". This version inherits from ClpPackedMatrix and knows that
