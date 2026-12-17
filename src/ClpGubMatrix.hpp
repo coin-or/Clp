@@ -8,6 +8,7 @@
 #include "CoinPragma.hpp"
 
 #include "ClpPackedMatrix.hpp"
+#include "ClpSimplex.hpp"
 class ClpSimplex;
 /** This implements Gub rows plus a ClpPackedMatrix.
 

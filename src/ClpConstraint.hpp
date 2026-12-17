@@ -5,6 +5,8 @@
 #ifndef ClpConstraint_H
 #define ClpConstraint_H
 
+#include "ClpConfig.h"
+
 //#############################################################################
 class ClpSimplex;
 class ClpModel;

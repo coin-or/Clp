@@ -5,6 +5,9 @@
 #ifndef _ClpModelParameters_H
 #define _ClpModelParameters_H
 
+#include "CoinTypes.h"
+#include <cstddef>
+
 /** This is where to put any useful stuff.
 
 */

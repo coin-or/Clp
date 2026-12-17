@@ -6,6 +6,7 @@
 #define ClpConstraintQuadratic_H
 
 #include "ClpConstraint.hpp"
+#include "CoinTypes.h"
 
 //#############################################################################
 

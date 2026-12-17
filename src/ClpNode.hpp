@@ -7,12 +7,14 @@
 
 #include "CoinPragma.hpp"
 #include "CoinMessageHandler.hpp"
+#include "ClpConfig.h"
 
 // This implements all stuff for Clp fathom
 /** This contains what is in a Clp "node"
 
  */
 
+class ClpSimplex;
 class ClpFactorization;
 class ClpDualRowSteepest;
 class ClpNodeStuff;
