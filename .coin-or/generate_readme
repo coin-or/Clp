@@ -55,18 +55,17 @@ make_build_info
 
 echo "### With Microsoft Visual Studio
 
-For Microsoft Visual C++ users, there are project files for version 10
-available in the \`MSVisualStudio\` directory. First, obtain the source code
-using either a Windows git client or download a snapshot. In MSVC++ Version
-10, open the solution file (this should be converted to whatever version of
-MSVC+ you are using) and build the Clp project. The code should build out of
-the box with default settings.
+The recommended way to build Clp with the Visual Studio compiler is from the
+command line, using the procedure for Unix-like environments in an MSYS2 shell:
+make sure the \`cl\` compiler is in your path and add \`--enable-msvc\` to the
+build command of \`coinbrew\`. This builds DLLs and import libraries, and it is
+how the MSVC binaries attached to releases are built.
 
-It is also possible to build Clp with the Visual Studio compiler from the
-command line using the procedure for Unix-like environments, using the Msys2
-shell or CYGWIN. This is the recommended and best-supported way of building
-Clp in Windows from source. To do so, make sure the \`cl\` compiler is in your
-path and add \`--enable-msvc\` to build command of \`coinbrew\`.  
+For the Visual Studio IDE, there is a solution for Visual Studio 2022 in
+\`MSVisualStudio/v17\`. It builds static libraries and the \`clp\` executable,
+and expects the source code of CoinUtils, Osi and Clp side by side, as
+\`coinbrew fetch\` leaves it. Project files for older versions of Visual Studio
+were removed, since they could no longer build the code.
 
 ## Quick start
 
