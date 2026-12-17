@@ -2223,6 +2223,33 @@ void ClpSimplexUnitTest(const std::string &dirSample)
       delete[] ray;
     }
   }
+  // A subproblem of a model with no rows: the subproblem constructor copied
+  // the column solution only when the model had row activities, so solving
+  // the subproblem wrote through a null reducedCost_. (A model built column
+  // by column, as Cbc's C interface does, has no row activities.)
+  {
+    const CoinBigIndex start[3] = { 0, 0, 0 };
+    const int row[1] = { 0 };
+    const double element[1] = { 0.0 };
+    const double lower[2] = { 0.0, 0.0 };
+    const double upper[2] = { 1.0, 1.0 };
+    const double objective[2] = { -1.0, 2.0 };
+    ClpSimplex noRows;
+    noRows.setLogLevel(0);
+    noRows.addColumns(2, lower, upper, objective, start, row, element);
+    noRows.dual();
+    assert(noRows.isProvenOptimal());
+    const int whichRow[1] = { 0 };
+    const int whichColumn[2] = { 1, 0 };
+    ClpSimplex small(&noRows, 0, whichRow, 2, whichColumn);
+    small.setLogLevel(0);
+    small.dual();
+    assert(small.isProvenOptimal());
+    assert(eq(small.objectiveValue(), -1.0));
+    assert(eq(small.primalColumnSolution()[0], 0.0));
+    assert(eq(small.primalColumnSolution()[1], 1.0));
+    assert(eq(small.dualColumnSolution()[0], 2.0));
+  }
   // test unbounded
   {
     CoinMpsIO m;

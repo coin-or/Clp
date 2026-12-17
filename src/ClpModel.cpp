@@ -4187,17 +4187,22 @@ ClpModel::ClpModel(const ClpModel *rhs,
   } else {
     integerType_ = NULL;
   }
+  // Rows and columns separately: a model with no rows has no rowActivity_
+  // but still has its column solution arrays, which emptyProblem() writes.
   if (rhs->rowActivity_) {
     rowActivity_ = whichDouble(rhs->rowActivity_, numberRows, whichRow);
     dual_ = whichDouble(rhs->dual_, numberRows, whichRow);
+  } else {
+    rowActivity_ = NULL;
+    dual_ = NULL;
+  }
+  if (rhs->columnActivity_) {
     columnActivity_ = whichDouble(rhs->columnActivity_, numberColumns,
       whichColumn);
     reducedCost_ = whichDouble(rhs->reducedCost_, numberColumns,
       whichColumn);
   } else {
-    rowActivity_ = NULL;
     columnActivity_ = NULL;
-    dual_ = NULL;
     reducedCost_ = NULL;
   }
   rowLower_ = whichDouble(rhs->rowLower_, numberRows, whichRow);
