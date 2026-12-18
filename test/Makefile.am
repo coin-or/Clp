@@ -62,6 +62,20 @@ endif
 # We are using the CLP solver executable to do the unit test
 test: ../src/clp$(EXEEXT) $(testdepend) testRacingLP$(EXEEXT) testBarrierControl$(EXEEXT)
 	../src/clp$(EXEEXT) $(unittestflags) || exit 1
+if COIN_HAS_SAMPLE
+	@cat `$(CYGPATH_W) $(SAMPLE_DATA)/p0033.mps` | ../src/clp$(EXEEXT) -- -solve -quit | \
+	  grep 'Obj: 2520.57' > /dev/null || \
+	  { echo "cat p0033.mps | clp -- -solve: p0033 not solved" ; exit 1 ; }
+	@../src/clp$(EXEEXT) `$(CYGPATH_W) $(SAMPLE_DATA)/p0033.mps` solve -quit | \
+	  grep 'Obj: 2520.57' > /dev/null || \
+	  { echo "clp p0033.mps solve: p0033 not solved" ; exit 1 ; }
+endif
+	@../src/clp$(EXEEXT) solu -quit | grep "keyword 'solu' is an action name" > /dev/null || \
+	  { echo "clp solu: not named as an action" ; exit 1 ; }
+	@../src/clp$(EXEEXT) -log 0 dualS -quit > stray.out ; \
+	  if test $$? -eq 0 || ! grep "keyword 'dualS' is an action name" stray.out > /dev/null ; then \
+	    echo "clp -log 0 dualS: no error" ; rm -f stray.out ; exit 1 ; fi ; \
+	  rm -f stray.out
 	if test -e osiUnitTest$(EXEEXT) ; then \
 	  ./osiUnitTest$(EXEEXT) $(osiunittestflags) || exit 1 ; \
 	fi
