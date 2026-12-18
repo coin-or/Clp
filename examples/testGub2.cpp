@@ -9,6 +9,7 @@
 #include "CoinHelperFunctions.hpp"
 #include "CoinTime.hpp"
 #include "CoinMpsIO.hpp"
+#include <algorithm>
 int main(int argc, const char *argv[])
 {
 #if COIN_BIG_INDEX<2
@@ -163,42 +164,51 @@ int main(int argc, const char *argv[])
                printf("Putting back one gub row to make non-empty\n");
                for (iColumn = gubStart[putGub]; iColumn < gubEnd[putGub]; iColumn++)
                     mark[numberNormal++] = iColumn;
+               // and its row, which model2 needs too (in order: rowIsGub
+               // numbers model2's rows by increasing row index)
+               iRow = whichGub[putGub];
+               rowIsGub[iRow] = 0;
+               which[--putNonGub] = iRow;
+               numberNonGub++;
+               std::sort(which + putNonGub, which + numberRows);
                putGub++;
                numberGub--;
           }
           ClpSimplex model2(&model, numberNonGub, which + putNonGub, numberNormal, mark);
           int numberGubColumns = numberColumns - numberNormal;
           // sort gubs so monotonic
-          int * which = new int[numberGub];
+          int * order = new int[numberGub];
           int i;
           for (i = 0; i < numberGub; i++)
-               which[i] = i;
-          CoinSort_2(gubStart + putGub, gubStart + putGub + numberGub, which);
+               order[i] = i;
+          CoinSort_2(gubStart + putGub, gubStart + putGub + numberGub, order);
           int * temp1 = new int [numberGub];
           for (i = 0; i < numberGub; i++) {
-               int k = which[i];
+               int k = order[i];
                temp1[i] = gubEnd[putGub+k];
           }
           memcpy(gubEnd + putGub, temp1, numberGub * sizeof(int));
           delete [] temp1;
           double * temp2 = new double [numberGub];
           for (i = 0; i < numberGub; i++) {
-               int k = which[i];
+               int k = order[i];
                temp2[i] = lower[putGub+k];
           }
           memcpy(lower + putGub, temp2, numberGub * sizeof(double));
           for (i = 0; i < numberGub; i++) {
-               int k = which[i];
+               int k = order[i];
                temp2[i] = upper[putGub+k];
           }
           memcpy(upper + putGub, temp2, numberGub * sizeof(double));
           delete [] temp2;
-          delete [] which;
+          delete [] order;
           numberElements -= numberGubColumns;
           CoinBigIndex * start2 = new CoinBigIndex[numberGubColumns+1];
           int * row2 = new int[numberElements];
           double * element2 = new double[numberElements];
           double * cost2 = new double [numberGubColumns];
+          // column of model for each gub column
+          int * gubOriginal = new int [numberGubColumns];
           double * lowerColumn2 = NULL;
           if (doLower) {
                lowerColumn2 = new double [numberGubColumns];
@@ -223,6 +233,7 @@ int main(int argc, const char *argv[])
                int iStart = gubStart[iSet+putGub];
                int iEnd = gubEnd[iSet+putGub];
                for (int k = iStart; k < iEnd; k++) {
+                    gubOriginal[numberColumns] = k;
                     cost2[numberColumns] = cost[k];
                     if (columnLower[k])
                          lowerColumn2[numberColumns] = columnLower[k];
@@ -359,15 +370,36 @@ int main(int argc, const char *argv[])
                fwrite(gubSolution, sizeof(double), numberTotalColumns, fp);
                fwrite(status, sizeof(char), numberTotalColumns, fp);
                const double * rowsol = model2.primalRowSolution();
+               // Check the solution against model. model2 has the non-gub
+               // rows of model (which + putNonGub) and its normal columns
+               // (mark), then the gub columns (gubOriginal), so put the
+               // solution back in model's order first.
                int originalNumberRows = model.numberRows();
+               int originalNumberColumns = model.numberColumns();
+               double * fullSolution = new double[originalNumberColumns];
+               memset(fullSolution, 0, originalNumberColumns * sizeof(double));
+               for (i = 0; i < firstOdd; i++)
+                    fullSolution[mark[i]] = gubSolution[i];
+               for (i = 0; i < numberGubColumns; i++)
+                    fullSolution[gubOriginal[i]] = gubSolution[i + firstOdd];
                double * rowsol2 = new double[originalNumberRows];
                memset(rowsol2, 0, originalNumberRows * sizeof(double));
-               model.times(1.0, gubSolution, rowsol2);
+               model.times(1.0, fullSolution, rowsol2);
                for (i = 0; i < numberRows; i++)
-                    assert(fabs(rowsol[i] - rowsol2[i]) < 1.0e-3);
-               //for (;i<originalNumberRows;i++)
-               //printf("%d %g\n",i,rowsol2[i]);
+                    assert(fabs(rowsol[i] - rowsol2[which[putNonGub + i]]) < 1.0e-3);
+               // and the objective against a plain primal solve of model
+               double gubObjective = 0.0;
+               for (i = 0; i < originalNumberColumns; i++)
+                    gubObjective += cost[i] * fullSolution[i];
+               ClpSimplex plain(model);
+               plain.setLogLevel(0);
+               plain.primal();
+               printf("objective with gub matrix %.10g, plain primal %.10g\n",
+                      gubObjective, plain.objectiveValue());
+               assert(fabs(gubObjective - plain.objectiveValue()) <
+                      1.0e-6 * (1.0 + fabs(plain.objectiveValue())));
                delete [] rowsol2;
+               delete [] fullSolution;
                fwrite(rowsol, sizeof(double), numberRows, fp);
                fwrite(rowStatus, sizeof(char), numberRows, fp);
                fwrite(setStatus, sizeof(char), numberSets, fp);
@@ -380,6 +412,7 @@ int main(int argc, const char *argv[])
                // ** if going to rstart as dynamic need id_
                // also copy coding in useEf.. from ClpGubMatrix (i.e. test for basis)
           }
+          delete [] gubOriginal;
           printf("obj offset is %g\n", model2.objectiveOffset());
           printf("Primal took %g seconds\n", CoinCpuTime() - time1);
           //model2.primal(1);
