@@ -115,6 +115,25 @@ void printGeneralWarning(ClpSimplex &model, std::string message, int type)
 //#############################################################################
 //#############################################################################
 
+// If word is the name of a parameter or an action, the error for giving it
+// without '-'; otherwise "".
+static std::string keywordWithoutDash(const std::string &word,
+                                      ClpParameters &parameters)
+{
+  int matchNdx, shortCount;
+  if (CoinParamUtils::matchParam(parameters.paramVec(), word, matchNdx,
+                                 shortCount) != 1)
+    return "";
+  const bool isAction =
+      parameters.paramVec()[matchNdx]->type() == CoinParam::paramAct;
+  const char *kind = isAction ? "action" : "parameter";
+  std::ostringstream buffer;
+  buffer << "Error: the keyword '" << word << "' is "
+         << (isAction ? "an " : "a ") << kind << " name, but " << kind
+         << " names must be preceded by '-'";
+  return buffer.str();
+}
+
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -303,23 +322,67 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
     std::cout << "Clp takes input from arguments ( - switches to stdin)"
               << std::endl
               << "Enter ? for list of commands or help" << std::endl;
-  } else {
-    // See if first is file
-    std::string inputFile = inputQueue.front();
-    if (inputFile[0]!='-') {
-      FILE * fp = fopen(inputFile.c_str(),"r");
-      if (fp) {
-	fclose(fp);
-	// insert -import
-	inputQueue.push_front("-import");
-      }
-    }
   }
 
+  // The last command, and the size of inputQueue when it started (to see
+  // whether it read a value)
+  ClpParam *lastCommand = NULL;
+  size_t queueSizeAtLastCommand = 0;
+  // On the command line, a word without '-' is a file name (-import name)
+  // only if it comes first: the next word is the first, this one is such a
+  // file name, the last one was
+  bool firstWord = true;
+  bool implicitImport = false;
+  bool lastWasImplicitImport = false;
+  // AMPL options, a .par file and CLP_ENVIRONMENT follow the rules of the
+  // prompt: commands don't need '-'
+  bool dashOptional = usingAmpl;
+  // An error on the command line stops the run, as what would run is
+  // probably not what was asked for
+  bool commandLineError = false;
+  // 1 after such an error
+  int runStatus = 0;
   while (1) {
 
+    if (commandLineError) {
+      commandLineError = false;
+      if (!interactiveMode) {
+        // name the command whose value was refused: printGeneralMessage()
+        // says why only at log levels above 0
+        if (lastCommand)
+          std::cout << "Exiting because of the error in '" << lastCommand->name()
+                    << "'" << std::endl;
+        else
+          std::cout << "Exiting because of the error above" << std::endl;
+        runStatus = 1;
+        if (usingAmpl) {
+          writeAmpl(info);
+          freeArrays2(info);
+          freeArgs(info);
+        }
+        break;
+      }
+    }
+    // Whether the last command read a value. A word after an action that
+    // read none ('-stat=1' is read as '-stat 1') is the next command; if it
+    // isn't one, the messages say why it was read. (An empty queue means the
+    // next word comes from a new line of input, so it isn't the action's
+    // value.)
+    const bool previousTookValue = lastCommand
+      && inputQueue.size() < queueSizeAtLastCommand;
+    ClpParam *actionBefore =
+      (lastCommand && lastCommand->type() == CoinParam::paramAct
+       && !inputQueue.empty() && !previousTookValue)
+      ? lastCommand : NULL;
+    lastCommand = NULL;
+    const bool afterImplicitImport = lastWasImplicitImport;
+    lastWasImplicitImport = false;
+    implicitImport = false;
     // get next command
     field = CoinParamUtils::getNextField(inputQueue, interactiveMode, prompt);
+    const bool isFirstWord = firstWord;
+    firstWord = false;
+    bool typedWithDash = false;
 
     // exit if null or similar
     if (!field.length()) {
@@ -341,15 +404,57 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
              inputQueue.pop_front();
           field = CoinParamUtils::getNextField(inputQueue, interactiveMode, prompt);
        } else if (field[0] != '-') {
-          // special dispensation - taken as -import name, put name back on queue
-          inputQueue.push_front(field);
-          field = "import";
+          int matchNdx, shortCount;
+          if (dashOptional) {
+             // a command: look it up below
+          } else if (isFirstWord) {
+             // special dispensation - a file name first is taken as -import
+             // name, put name back on queue
+             inputQueue.push_front(field);
+             field = "import";
+             implicitImport = true;
+          } else if (afterImplicitImport && goodModel
+             && CoinParamUtils::matchParam(parameters.paramVec(), field,
+                  matchNdx, shortCount) == 1
+             && matchNdx == ClpParam::SOLVE) {
+             // 'clp model.mps solve', as in 1.17: the one command still
+             // allowed without '-'
+             field = "solve";
+          } else {
+             // No parameter took the word as its value: say why it can't
+             // be used (as reportStrayWord() in Cbc)
+             buffer.str("");
+             const std::string error = keywordWithoutDash(field, parameters);
+             if (!error.empty()) {
+                buffer << error;
+             } else {
+                if (actionBefore)
+                   buffer << "Error: the keyword '" << actionBefore->name()
+                          << "' is an action that takes no argument ('"
+                          << field << "' is given)";
+                else
+                   buffer << "Error: unmatched keyword or parameter value '"
+                          << field << "'";
+                std::string asFile = field;
+                CoinParamUtils::processFile(asFile,
+                   parameters[ClpParam::DIRECTORY]->dirName());
+                if (fileCoinReadable(asFile))
+                   buffer << ". To read the file " << field << ", put it "
+                          << "first or use -import " << field;
+             }
+             std::cout << buffer.str() << std::endl;
+             commandLineError = true;
+             continue;
+          }
        } else {
+          typedWithDash = true;
           if (field != "--") {
              // take off -
              field = field.substr(1);
           } else {
-             // special dispensation - taken as -import --
+             // special dispensation - '--' is '-import stdin': read the
+             // model from standard input
+             inputQueue.push_front("stdin");
              field = "import";
           }
        }
@@ -365,16 +470,23 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
                                                 &numberQuery);
 
     if (numberQuery > 0 || (numberShortMatches > 0 && !numberMatches)){
+       // a name too short to say which parameter it is
+       if (!numberQuery)
+          commandLineError = true;
        continue;
     }
     if (!numberMatches) {
+       std::string why;
+       if (actionBefore && !typedWithDash)
+          why = " ('" + actionBefore->name()
+             + "' is an action that takes no argument)";
        if (!interactiveMode){
-          std::cout << "Unrecognized parameter - " << field
-          << ", exiting..."
+          std::cout << "Unrecognized parameter - " << field << why
           << std::endl;
-          paramCode = ClpParam::EXIT;
+          commandLineError = true;
+          continue;
        } else {
-          std::cout << "Unrecognized parameter - " << field
+          std::cout << "Unrecognized parameter - " << field << why
                     << " - enter valid command or end to exit"
                     << std::endl;
           continue;
@@ -406,6 +518,8 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
     
     int status;
     numberGoodCommands++;
+    lastCommand = param;
+    queueSizeAtLastCommand = inputQueue.size();
     if (paramCode == ClpParam::GENERALQUERY ||
 	paramCode == ClpParam::FULLGENERALQUERY) {
       // TODO Make this a method in the settings class
@@ -531,10 +645,13 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
       // get next field as double
       if (status = param->readValue(inputQueue, dValue, &message)){
         printGeneralMessage(model_, message);
+        if (status == 1)
+           commandLineError = true;
         continue;
       }
       if (param->setVal(dValue, &message)){
          printGeneralMessage(model_, message);
+         commandLineError = true;
          continue;
       } else {
          printGeneralMessage(model_, message, CLP_GENERAL2); // param-change info, suppress at default log level
@@ -565,10 +682,13 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
       // get next field as int
        if (status = param->readValue(inputQueue, iValue, &message)){
         printGeneralMessage(model_, message);
+        if (status == 1)
+           commandLineError = true;
         continue;
       }
       if (param->setVal(iValue, &message)){
          printGeneralMessage(model_, message);
+         commandLineError = true;
          continue;
       } else {
          printGeneralMessage(model_, message, CLP_GENERAL2); // param-change info, suppress at default log level
@@ -615,10 +735,13 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
       // one of several strings
       if (status = param->readValue(inputQueue, field, &message)){
         printGeneralMessage(model_, message);
+        if (status == 1)
+           commandLineError = true;
         continue;
       }
       if (param->setVal(field, &message)) {
          printGeneralMessage(model_, message);
+         commandLineError = true;
          continue;
       }
       // Note: successful setVal for keyword params currently gives no message, but suppress if it does
@@ -820,19 +943,25 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
     } else if (param->type() == CoinParam::paramDir){
        if (status = param->readValue(inputQueue, field, &message)){
           printGeneralMessage(model_, message);
+          if (status == 1)
+             commandLineError = true;
           continue;
        }
        if (param->setVal(field, &message)){
           printGeneralMessage(model_, message);
+          commandLineError = true;
           continue;
        }
     } else if (param->type() == CoinParam::paramFile){
        if (status = param->readValue(inputQueue, field, &message)){
           printGeneralMessage(model_, message);
+          if (status == 1)
+             commandLineError = true;
           continue;
        }
        if (param->setVal(field, &message)){
           printGeneralMessage(model_, message);
+          commandLineError = true;
           continue;
        }
     } else {
@@ -1511,6 +1640,7 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
       case ClpParam::IMPORT: {
         // get next field
         status = param->readValue(inputQueue, fileName, &message);
+        const std::string typedName = fileName;
         canOpen = false;
         bool absolutePath = true;
         CoinParamUtils::processFile(fileName,
@@ -1527,12 +1657,13 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
         // See if gmpl file
         int gmpl = 0;
         std::string gmplData;
-        if (field[0] == '-') {
-          // stdin
+        if (typedName == "stdin" || typedName == "stdin_lp") {
+          // stdin ('--' is '-import stdin'). Test the name as given:
+          // older CoinUtils puts the directory in front of '-'.
           canOpen = true;
-          fileName = "-";
-          if (field == "-lp")
+          if (typedName == "stdin_lp")
             gmpl = -1;
+          fileName = "-";
         } else {
           // See if .lp
           const char *c_name = fileName.c_str();
@@ -1578,13 +1709,23 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
                 buffer.str("");
                 buffer << "Unable to open file " << gmplData << std::endl;
                 printGeneralWarning(model_, buffer.str());
+                commandLineError = true;
                 continue;
               }
             }
           } else {
             buffer.str("");
-            buffer << "Unable to open file " << gmplData << std::endl;
+            buffer << "Unable to open file " << fileName << std::endl;
+            // A word without '-' first on the command line is taken as a
+            // file name. If it is really a parameter or an action, say so.
+            if (implicitImport && !typedName.empty()) {
+              const std::string error = keywordWithoutDash(typedName,
+                                                           parameters);
+              if (!error.empty())
+                buffer << error << std::endl;
+            }
             printGeneralWarning(model_, buffer.str());
+            commandLineError = true;
             continue;
           }
         }
@@ -1617,6 +1758,9 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
         }
         if (!status || (status > 0 && allowImportErrors)) {
            goodModel = true;
+           // 'model.mps solve' is taken as '-solve' only after a model was
+           // read
+           lastWasImplicitImport = implicitImport;
            // sets to all slack (not necessary?)
            model_.createStatus();
            // Print compact problem summary (dimensions + coefficient ranges)
@@ -1636,6 +1780,7 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
                  std::ifstream ifs(fileName.c_str());
                  if (ifs.is_open()) {
                     CoinParamUtils::readFromStream(inputQueue, ifs);
+                    dashOptional = true;
                  } else {
 		   // NOT an error
 		   //buffer.str("");
@@ -1651,6 +1796,7 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
            buffer << "There were " << status << " errors on input"
                   << std::endl;
            printGeneralMessage(model_, buffer.str());
+           commandLineError = true;
         }
         } break;
       case ClpParam::EXPORT:{
@@ -1865,10 +2011,13 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
       case ClpParam::PRINTMASK:
         if (status = param->readValue(inputQueue, field, &message)){
            printGeneralMessage(model_, message);
+           if (status == 1)
+              commandLineError = true;
            continue;
         }
         if (param->setVal(field, &message)){
            printGeneralMessage(model_, message);
+           commandLineError = true;
            continue;
         }
         break;
@@ -2198,6 +2347,7 @@ int ClpMain1(std::deque<std::string> inputQueue, AbcSimplex &model,
           if (status = param->readValue(inputQueue, dValue, &message)){
              std::cout << "Must enter value for " << param->name()
                        << std::endl;
+             commandLineError = true;
              continue;
           }
           buffer.str("");
@@ -2895,6 +3045,7 @@ clp watson.mps -\nscaling off\nprimalsimplex");
           }
           std::istringstream inputStream(input);
           CoinParamUtils::readFromStream(inputQueue, inputStream);
+          dashOptional = true;
         }
 #else
         printGeneralWarning(
@@ -2958,7 +3109,7 @@ clp watson.mps -\nscaling off\nprimalsimplex");
   printf("BENCHMARK using method %s (%d)\n", method[debugInt[6]],
          debugInt[7]);
 #endif
-  return 0;
+  return runStatus;
 }
 
 #ifndef ABC_INHERIT
