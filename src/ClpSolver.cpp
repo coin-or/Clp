@@ -3120,7 +3120,7 @@ int clpReadAmpl(ampl_info *info, int argc, char **argv, AbcSimplex &model)
 {
 
    std::ostringstream buffer;
-   memset(&info, 0, sizeof(info));
+   memset(info, 0, sizeof(*info));
    bool noPrinting = true;
    for (int i = 1; i < argc; i++) {
       if (!strncmp(argv[i], "log", 3)) {
@@ -3144,6 +3144,16 @@ int clpReadAmpl(ampl_info *info, int argc, char **argv, AbcSimplex &model)
       readAmpl(info, argc, argv, &coinModelStart.voidModel, "clp");
    if (returnCode) {
       return returnCode;
+   }
+   if (!info->arguments) {
+      // CoinUtils was built without the AMPL Solver Library (ASL): its
+      // readAmpl() is then a stub that reads nothing and returns 0 (the real
+      // one always fills info->arguments). Say so, in words that contain
+      // 1.17's "No match for AMPL" (front ends probe for that text).
+      std::cout << "No match for AMPL - this clp was built without the AMPL "
+                   "Solver Library (ASL), so it cannot read .nl files"
+                << std::endl;
+      return 1;
    }
    if (info->numberBinary + info->numberIntegers + info->numberSos &&
        !info->starts) {

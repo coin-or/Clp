@@ -59,7 +59,9 @@ if COIN_HAS_NETLIB
   osiunittestflags += -netlibDir=`$(CYGPATH_W) $(NETLIB_DATA)` -testOsiSolverInterface
 endif
 
-# We are using the CLP solver executable to do the unit test
+# We are using the CLP solver executable to do the unit test. The last check
+# runs `clp dummy -AMPL -stop`, which may fail but must not crash; without
+# ASL, clp says that it can't read .nl files.
 test: ../src/clp$(EXEEXT) $(testdepend) testRacingLP$(EXEEXT) testBarrierControl$(EXEEXT)
 	../src/clp$(EXEEXT) $(unittestflags) || exit 1
 if COIN_HAS_SAMPLE
@@ -81,6 +83,10 @@ endif
 	fi
 	./testRacingLP$(EXEEXT) || exit 1
 	./testBarrierControl$(EXEEXT) || exit 1
+	@../src/clp$(EXEEXT) dummy -AMPL -stop > /dev/null 2>&1; s=$$?; \
+	  if test $$s -ge 128 ; then \
+	    echo "clp dummy -AMPL -stop crashed (exit status $$s)"; exit 1 ; \
+	  fi
 
 .PHONY: test
 
