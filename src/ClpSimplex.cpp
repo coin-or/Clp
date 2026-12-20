@@ -5857,6 +5857,7 @@ int ClpSimplex::dualDebug(int ifValuesPass, int startFinishOptions)
   // if we are in strong branching
   if (problemStatus_==10&&(specialOptions_&1048576)!=0)
     problemStatus_=3;
+  bool secondCall = false;
   if (problemStatus_ == 10) {
     //printf("Cleaning up with primal\n");
 #ifdef COIN_DEVELOP
@@ -5894,6 +5895,7 @@ int ClpSimplex::dualDebug(int ifValuesPass, int startFinishOptions)
     baseIteration_ = numberIterations_;
     // Say second call
     moreSpecialOptions_ |= 256;
+    secondCall = true;
     if ((matrix_->generalExpanded(this, 4, dummy) & 1) != 0) {
       // say did both
       if (specialOptions_&0x01000000)
@@ -5901,7 +5903,7 @@ int ClpSimplex::dualDebug(int ifValuesPass, int startFinishOptions)
       returnCode = static_cast< ClpSimplexPrimal * >(this)->primal(1, startFinishOptions);
     } else
       returnCode = static_cast< ClpSimplexDual * >(this)->dual(0, startFinishOptions);
-    // Say not second call
+    // Say not second call 
     moreSpecialOptions_ &= ~256;
     baseIteration_ = 0;
     bool inCbcOrOther = (specialOptions_ & 0x03000000) != 0;
@@ -6159,6 +6161,8 @@ int ClpSimplex::dualDebug(int ifValuesPass, int startFinishOptions)
       computeDuals(NULL);
       checkDualSolution();
       progress_.modifyObjective(-COIN_DBL_MAX);
+      if (secondCall&&sumDualInfeasibilities_<1.0e-4)
+	numberDualInfeasibilities_ = 0; // may as well say optimal 
       if (numberDualInfeasibilities_) {
 	problemStatus_ = 10; // was -3;
       } else {
