@@ -55,11 +55,11 @@ AC_CHECK_HEADERS([immintrin.h intrin.h arm_neon.h fmaintrin.h],[break],[])
 #                              COIN-OR components                           #
 #############################################################################
 
-AC_COIN_CHK_PKG(CoinUtils,[ClpLib OsiClpUnitTest])
+AC_COIN_CHK_PKG(CoinUtils,[ClpLib ClpLibPublic OsiClpUnitTest])
 if test $coin_has_coinutils != yes ; then
   AC_MSG_ERROR([Required package CoinUtils not available.])
 fi
-AC_COIN_CHK_PKG(Osi,[OsiClpLib OsiClpUnitTest])
+AC_COIN_CHK_PKG(Osi,[OsiClpLib OsiClpLibPublic OsiClpUnitTest])
 AC_COIN_CHK_PKG(OsiTests,[OsiClpUnitTest],[osi-unittests])
 AC_COIN_CHK_PKG(Sample,,[coindatasample],[],dataonly)
 AC_COIN_CHK_PKG(Netlib,,[coindatanetlib],[],dataonly)
@@ -159,6 +159,7 @@ AC_COIN_DOXYGEN([CoinUtils Osi])
 
 # Finalize libs and cflags.
 AC_COIN_FINALIZE_FLAGS([ClpLib OsiClpLib OsiClpUnitTest])
+AC_COIN_FINALIZE_FLAGS([ClpLibPublic OsiClpLibPublic],[skipexport])
 AC_COIN_CHK_HERE([ClpLib],[OsiClpLib],[clp])
 
 # Here list all the files that configure should create (except for the
