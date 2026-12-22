@@ -662,6 +662,10 @@ ac_subst_vars='am__EXEEXT_FALSE
 am__EXEEXT_TRUE
 LTLIBOBJS
 LIBOBJS
+OSICLPLIBPUBLIC_CFLAGS_NOPC
+OSICLPLIBPUBLIC_LFLAGS_NOPC
+CLPLIBPUBLIC_CFLAGS_NOPC
+CLPLIBPUBLIC_LFLAGS_NOPC
 OSICLPUNITTEST_CFLAGS_NOPC
 OSICLPUNITTEST_LFLAGS_NOPC
 OSICLPLIB_CFLAGS_NOPC
@@ -707,6 +711,9 @@ COIN_HAS_OSITESTS_FALSE
 COIN_HAS_OSITESTS_TRUE
 COIN_HAS_OSI_FALSE
 COIN_HAS_OSI_TRUE
+OSICLPLIBPUBLIC_PCFILES
+OSICLPLIBPUBLIC_CFLAGS
+OSICLPLIBPUBLIC_LFLAGS
 OSICLPLIB_PCFILES
 OSICLPLIB_CFLAGS
 OSICLPLIB_LFLAGS
@@ -715,6 +722,9 @@ COIN_HAS_COINUTILS_TRUE
 OSICLPUNITTEST_PCFILES
 OSICLPUNITTEST_CFLAGS
 OSICLPUNITTEST_LFLAGS
+CLPLIBPUBLIC_PCFILES
+CLPLIBPUBLIC_CFLAGS
+CLPLIBPUBLIC_LFLAGS
 CLPLIB_PCFILES
 CLPLIB_CFLAGS
 CLPLIB_LFLAGS
@@ -19492,6 +19502,9 @@ printf %s "checking for package CoinUtils... " >&6; }
 
 
 
+
+
+
   coin_has_coinutils=noInfo
   if test x"$COIN_SKIP_PROJECTS" != x ; then
     for pkg in `echo $COIN_SKIP_PROJECTS | tr '[:upper:]' '[:lower:]'` ; do
@@ -19712,6 +19725,9 @@ printf "%s\n" "#define CLP_HAS_COINUTILS 1" >>confdefs.h
     CLPLIB_PCFILES="$coinutils_pcfiles $CLPLIB_PCFILES"
        CLPLIB_LFLAGS="$coinutils_lflags $CLPLIB_LFLAGS"
        CLPLIB_CFLAGS="$coinutils_cflags $CLPLIB_CFLAGS"
+      CLPLIBPUBLIC_PCFILES="$coinutils_pcfiles $CLPLIBPUBLIC_PCFILES"
+       CLPLIBPUBLIC_LFLAGS="$coinutils_lflags $CLPLIBPUBLIC_LFLAGS"
+       CLPLIBPUBLIC_CFLAGS="$coinutils_cflags $CLPLIBPUBLIC_CFLAGS"
       OSICLPUNITTEST_PCFILES="$coinutils_pcfiles $OSICLPUNITTEST_PCFILES"
        OSICLPUNITTEST_LFLAGS="$coinutils_lflags $OSICLPUNITTEST_LFLAGS"
        OSICLPUNITTEST_CFLAGS="$coinutils_cflags $OSICLPUNITTEST_CFLAGS"
@@ -19732,6 +19748,9 @@ fi
 
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for package Osi" >&5
 printf %s "checking for package Osi... " >&6; }
+
+
+
 
 
 
@@ -19963,6 +19982,9 @@ printf "%s\n" "#define CLP_HAS_OSI 1" >>confdefs.h
     OSICLPLIB_PCFILES="$osi_pcfiles $OSICLPLIB_PCFILES"
        OSICLPLIB_LFLAGS="$osi_lflags $OSICLPLIB_LFLAGS"
        OSICLPLIB_CFLAGS="$osi_cflags $OSICLPLIB_CFLAGS"
+      OSICLPLIBPUBLIC_PCFILES="$osi_pcfiles $OSICLPLIBPUBLIC_PCFILES"
+       OSICLPLIBPUBLIC_LFLAGS="$osi_lflags $OSICLPLIBPUBLIC_LFLAGS"
+       OSICLPLIBPUBLIC_CFLAGS="$osi_cflags $OSICLPLIBPUBLIC_CFLAGS"
       OSICLPUNITTEST_PCFILES="$osi_pcfiles $OSICLPUNITTEST_PCFILES"
        OSICLPUNITTEST_LFLAGS="$osi_lflags $OSICLPUNITTEST_LFLAGS"
        OSICLPUNITTEST_CFLAGS="$osi_cflags $OSICLPUNITTEST_CFLAGS"
@@ -22690,26 +22712,6 @@ printf "%s\n" "$as_me: FINALIZE_FLAGS for ClpLib:" >&6;}
         CLPLIB_LFLAGS="$temp_LFLAGS ${CLPLIB_LFLAGS}"
       fi
 
-      # setup XYZ_EXPORT symbol for library users
-      libexport_attribute=
-      if test "$enable_shared" = yes ; then
-        case $build_os in
-          cygwin* | mingw* | msys* | cegcc* )
-            libexport_attribute="__declspec(dllimport)"
-            if test "$enable_static" = yes ; then
-              as_fn_error $? "Cannot do DLL and static LIB builds simultaneously. Do not add --enable-static without --disable-shared." "$LINENO" 5
-            fi
-          ;;
-        esac
-      fi
-
-printf "%s\n" "#define CLPLIB_EXPORT $libexport_attribute" >>confdefs.h
-
-
-      # add -DXYZ_BUILD to XYZ_CFLAGS
-      CLPLIB_CFLAGS="${CLPLIB_CFLAGS} -DCLPLIB_BUILD"
-
-      # Define BUILDTOOLS_DEBUG to enable debugging output
       if test "$BUILDTOOLS_DEBUG" = 1 ; then
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: CLPLIB_LFLAGS_NOPC: \"${CLPLIB_LFLAGS_NOPC}\"" >&5
 printf "%s\n" "$as_me: CLPLIB_LFLAGS_NOPC: \"${CLPLIB_LFLAGS_NOPC}\"" >&6;}
@@ -22737,26 +22739,6 @@ printf "%s\n" "$as_me: FINALIZE_FLAGS for OsiClpLib:" >&6;}
         OSICLPLIB_LFLAGS="$temp_LFLAGS ${OSICLPLIB_LFLAGS}"
       fi
 
-      # setup XYZ_EXPORT symbol for library users
-      libexport_attribute=
-      if test "$enable_shared" = yes ; then
-        case $build_os in
-          cygwin* | mingw* | msys* | cegcc* )
-            libexport_attribute="__declspec(dllimport)"
-            if test "$enable_static" = yes ; then
-              as_fn_error $? "Cannot do DLL and static LIB builds simultaneously. Do not add --enable-static without --disable-shared." "$LINENO" 5
-            fi
-          ;;
-        esac
-      fi
-
-printf "%s\n" "#define OSICLPLIB_EXPORT $libexport_attribute" >>confdefs.h
-
-
-      # add -DXYZ_BUILD to XYZ_CFLAGS
-      OSICLPLIB_CFLAGS="${OSICLPLIB_CFLAGS} -DOSICLPLIB_BUILD"
-
-      # Define BUILDTOOLS_DEBUG to enable debugging output
       if test "$BUILDTOOLS_DEBUG" = 1 ; then
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPLIB_LFLAGS_NOPC: \"${OSICLPLIB_LFLAGS_NOPC}\"" >&5
 printf "%s\n" "$as_me: OSICLPLIB_LFLAGS_NOPC: \"${OSICLPLIB_LFLAGS_NOPC}\"" >&6;}
@@ -22784,26 +22766,6 @@ printf "%s\n" "$as_me: FINALIZE_FLAGS for OsiClpUnitTest:" >&6;}
         OSICLPUNITTEST_LFLAGS="$temp_LFLAGS ${OSICLPUNITTEST_LFLAGS}"
       fi
 
-      # setup XYZ_EXPORT symbol for library users
-      libexport_attribute=
-      if test "$enable_shared" = yes ; then
-        case $build_os in
-          cygwin* | mingw* | msys* | cegcc* )
-            libexport_attribute="__declspec(dllimport)"
-            if test "$enable_static" = yes ; then
-              as_fn_error $? "Cannot do DLL and static LIB builds simultaneously. Do not add --enable-static without --disable-shared." "$LINENO" 5
-            fi
-          ;;
-        esac
-      fi
-
-printf "%s\n" "#define OSICLPUNITTEST_EXPORT $libexport_attribute" >>confdefs.h
-
-
-      # add -DXYZ_BUILD to XYZ_CFLAGS
-      OSICLPUNITTEST_CFLAGS="${OSICLPUNITTEST_CFLAGS} -DOSICLPUNITTEST_BUILD"
-
-      # Define BUILDTOOLS_DEBUG to enable debugging output
       if test "$BUILDTOOLS_DEBUG" = 1 ; then
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPUNITTEST_LFLAGS_NOPC: \"${OSICLPUNITTEST_LFLAGS_NOPC}\"" >&5
 printf "%s\n" "$as_me: OSICLPUNITTEST_LFLAGS_NOPC: \"${OSICLPUNITTEST_LFLAGS_NOPC}\"" >&6;}
@@ -22816,6 +22778,93 @@ printf "%s\n" "$as_me: OSICLPUNITTEST_LFLAGS: \"${OSICLPUNITTEST_LFLAGS}\"" >&6;
         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPUNITTEST_CFLAGS: \"${OSICLPUNITTEST_CFLAGS}\"" >&5
 printf "%s\n" "$as_me: OSICLPUNITTEST_CFLAGS: \"${OSICLPUNITTEST_CFLAGS}\"" >&6;}
       fi
+
+
+    libexport_attribute=
+    if test "$enable_shared" = yes ; then
+      case $build_os in
+        cygwin* | mingw* | msys* | cegcc* )
+          libexport_attribute="__declspec(dllimport)"
+          if test "$enable_static" = yes ; then
+            as_fn_error $? "Cannot do DLL and static LIB builds simultaneously. Do not add --enable-static without --disable-shared." "$LINENO" 5
+          fi
+        ;;
+      esac
+    fi
+
+
+printf "%s\n" "#define CLPLIB_EXPORT $libexport_attribute" >>confdefs.h
+
+      CLPLIB_CFLAGS="${CLPLIB_CFLAGS} -DCLPLIB_BUILD"
+
+
+printf "%s\n" "#define OSICLPLIB_EXPORT $libexport_attribute" >>confdefs.h
+
+      OSICLPLIB_CFLAGS="${OSICLPLIB_CFLAGS} -DOSICLPLIB_BUILD"
+
+
+printf "%s\n" "#define OSICLPUNITTEST_EXPORT $libexport_attribute" >>confdefs.h
+
+      OSICLPUNITTEST_CFLAGS="${OSICLPUNITTEST_CFLAGS} -DOSICLPUNITTEST_BUILD"
+
+
+
+
+   if test "$BUILDTOOLS_DEBUG" = 1 ; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: FINALIZE_FLAGS for ClpLibPublic:" >&5
+printf "%s\n" "$as_me: FINALIZE_FLAGS for ClpLibPublic:" >&6;}
+      fi
+      CLPLIBPUBLIC_LFLAGS_NOPC=$CLPLIBPUBLIC_LFLAGS
+
+      CLPLIBPUBLIC_CFLAGS_NOPC=$CLPLIBPUBLIC_CFLAGS
+
+      if test -n "${CLPLIBPUBLIC_PCFILES}" ; then
+        temp_CFLAGS=`PKG_CONFIG_PATH="$COIN_PKG_CONFIG_PATH" $PKG_CONFIG --cflags ${CLPLIBPUBLIC_PCFILES}`
+        temp_LFLAGS=`PKG_CONFIG_PATH="$COIN_PKG_CONFIG_PATH" $PKG_CONFIG --libs $pkg_static ${CLPLIBPUBLIC_PCFILES}`
+        CLPLIBPUBLIC_CFLAGS="$temp_CFLAGS ${CLPLIBPUBLIC_CFLAGS}"
+        CLPLIBPUBLIC_LFLAGS="$temp_LFLAGS ${CLPLIBPUBLIC_LFLAGS}"
+      fi
+
+      if test "$BUILDTOOLS_DEBUG" = 1 ; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: CLPLIBPUBLIC_LFLAGS_NOPC: \"${CLPLIBPUBLIC_LFLAGS_NOPC}\"" >&5
+printf "%s\n" "$as_me: CLPLIBPUBLIC_LFLAGS_NOPC: \"${CLPLIBPUBLIC_LFLAGS_NOPC}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: CLPLIBPUBLIC_CFLAGS_NOPC: \"${CLPLIBPUBLIC_CFLAGS_NOPC}\"" >&5
+printf "%s\n" "$as_me: CLPLIBPUBLIC_CFLAGS_NOPC: \"${CLPLIBPUBLIC_CFLAGS_NOPC}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: adding \"${CLPLIBPUBLIC_PCFILES}\"" >&5
+printf "%s\n" "$as_me: adding \"${CLPLIBPUBLIC_PCFILES}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: CLPLIBPUBLIC_LFLAGS: \"${CLPLIBPUBLIC_LFLAGS}\"" >&5
+printf "%s\n" "$as_me: CLPLIBPUBLIC_LFLAGS: \"${CLPLIBPUBLIC_LFLAGS}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: CLPLIBPUBLIC_CFLAGS: \"${CLPLIBPUBLIC_CFLAGS}\"" >&5
+printf "%s\n" "$as_me: CLPLIBPUBLIC_CFLAGS: \"${CLPLIBPUBLIC_CFLAGS}\"" >&6;}
+      fi
+     if test "$BUILDTOOLS_DEBUG" = 1 ; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: FINALIZE_FLAGS for OsiClpLibPublic:" >&5
+printf "%s\n" "$as_me: FINALIZE_FLAGS for OsiClpLibPublic:" >&6;}
+      fi
+      OSICLPLIBPUBLIC_LFLAGS_NOPC=$OSICLPLIBPUBLIC_LFLAGS
+
+      OSICLPLIBPUBLIC_CFLAGS_NOPC=$OSICLPLIBPUBLIC_CFLAGS
+
+      if test -n "${OSICLPLIBPUBLIC_PCFILES}" ; then
+        temp_CFLAGS=`PKG_CONFIG_PATH="$COIN_PKG_CONFIG_PATH" $PKG_CONFIG --cflags ${OSICLPLIBPUBLIC_PCFILES}`
+        temp_LFLAGS=`PKG_CONFIG_PATH="$COIN_PKG_CONFIG_PATH" $PKG_CONFIG --libs $pkg_static ${OSICLPLIBPUBLIC_PCFILES}`
+        OSICLPLIBPUBLIC_CFLAGS="$temp_CFLAGS ${OSICLPLIBPUBLIC_CFLAGS}"
+        OSICLPLIBPUBLIC_LFLAGS="$temp_LFLAGS ${OSICLPLIBPUBLIC_LFLAGS}"
+      fi
+
+      if test "$BUILDTOOLS_DEBUG" = 1 ; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPLIBPUBLIC_LFLAGS_NOPC: \"${OSICLPLIBPUBLIC_LFLAGS_NOPC}\"" >&5
+printf "%s\n" "$as_me: OSICLPLIBPUBLIC_LFLAGS_NOPC: \"${OSICLPLIBPUBLIC_LFLAGS_NOPC}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPLIBPUBLIC_CFLAGS_NOPC: \"${OSICLPLIBPUBLIC_CFLAGS_NOPC}\"" >&5
+printf "%s\n" "$as_me: OSICLPLIBPUBLIC_CFLAGS_NOPC: \"${OSICLPLIBPUBLIC_CFLAGS_NOPC}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: adding \"${OSICLPLIBPUBLIC_PCFILES}\"" >&5
+printf "%s\n" "$as_me: adding \"${OSICLPLIBPUBLIC_PCFILES}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPLIBPUBLIC_LFLAGS: \"${OSICLPLIBPUBLIC_LFLAGS}\"" >&5
+printf "%s\n" "$as_me: OSICLPLIBPUBLIC_LFLAGS: \"${OSICLPLIBPUBLIC_LFLAGS}\"" >&6;}
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: OSICLPLIBPUBLIC_CFLAGS: \"${OSICLPLIBPUBLIC_CFLAGS}\"" >&5
+printf "%s\n" "$as_me: OSICLPLIBPUBLIC_CFLAGS: \"${OSICLPLIBPUBLIC_CFLAGS}\"" >&6;}
+      fi
+
 
 
 
