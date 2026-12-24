@@ -2223,6 +2223,55 @@ void ClpSimplexUnitTest(const std::string &dirSample)
       delete[] ray;
     }
   }
+  // Primal with a values pass on LPs where nothing stops an improving
+  // column. The values pass used to flag such a column and report optimal
+  // (#348). Each LP is solved with primal(1), primal() and dual().
+  {
+    const double inf = COIN_DBL_MAX;
+    // 0: #348. min -4 x0, x0 >= -4 in no row; -3 x1 <= 4, x1 fixed at 0.
+    // 1: min 2 x0 - 2 x1 - 3 x2, -2 x0 <= -9, x0 free, x1 <= 0, x2 >= -5.
+    //    x2 is unbounded once x0 >= 4.5 (an early version of the fix said
+    //    infeasible here, as it also fired before the point was feasible).
+    // 2: as 0 but x0 <= 10, so optimal at -40.
+    const CoinBigIndex start[3][4] = { { 0, 0, 1 }, { 0, 1, 1, 1 }, { 0, 0, 1 } };
+    const int row[1] = { 0 };
+    const double element[3][1] = { { -3.0 }, { -2.0 }, { -3.0 } };
+    const int numberColumns[3] = { 2, 3, 2 };
+    const double colLower[3][3] = { { -4.0, 0.0 }, { -inf, -inf, -5.0 }, { -4.0, 0.0 } };
+    const double colUpper[3][3] = { { inf, 0.0 }, { inf, 0.0, inf }, { 10.0, 0.0 } };
+    const double objective[3][3] = { { -4.0, 0.0 }, { 2.0, -2.0, -3.0 }, { -4.0, 0.0 } };
+    const double rowLower[3] = { -inf, -inf, -inf };
+    const double rowUpper[3] = { 4.0, -9.0, 4.0 };
+    const int expected[3] = { 2, 2, 0 };
+    for (int iModel = 0; iModel < 3; iModel++) {
+      for (int iWay = 0; iWay < 3; iWay++) {
+        ClpSimplex model;
+        model.setLogLevel(0);
+        model.loadProblem(numberColumns[iModel], 1, start[iModel], row,
+          element[iModel], colLower[iModel], colUpper[iModel],
+          objective[iModel], rowLower + iModel, rowUpper + iModel);
+        if (iWay == 0)
+          model.primal(1);
+        else if (iWay == 1)
+          model.primal();
+        else
+          model.dual();
+        assert(model.status() == expected[iModel]);
+        if (expected[iModel] == 0)
+          assert(eq(model.objectiveValue(), -40.0));
+        else if (iWay < 2) {
+          // the primal ray must improve the objective
+          double *ray = model.unboundedRay();
+          assert(ray);
+          double change = 0.0;
+          for (int i = 0; i < numberColumns[iModel]; i++)
+            change += ray[i] * objective[iModel][i];
+          assert(change < 0.0);
+          delete[] ray;
+        }
+      }
+    }
+  }
   // A subproblem of a model with no rows: the subproblem constructor copied
   // the column solution only when the model had row activities, so solving
   // the subproblem wrote through a null reducedCost_. (A model built column
