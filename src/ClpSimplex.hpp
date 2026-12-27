@@ -591,11 +591,10 @@ public:
     int startFinishOptions = 0);
   /// Fathom - 1 if solution
   int fathom(void *stuff);
-  /** Do up to N deep - returns
-         -1 - no solution nNodes_ valid nodes
-         >= if solution and that node gives solution
-         ClpNode array is 2**N long.  Values for N and
-         array are in stuff (nNodes_ also in stuff) */
+  /** Search up to nDepth_ levels. Return the index of a solution or -1
+      if none is returned. ClpNodeStuff::nNodes_ gives the number of valid
+      nodes, or -1 if the search was interrupted and the caller must
+      process the original subtree. */
   int fathomMany(void *stuff);
   /// Double checks OK
   double doubleCheck();
