@@ -12502,11 +12502,8 @@ const double *debuggerSolution_Z = NULL;
 int numberColumns_Z = -1;
 int gotGoodNode_Z = -1;
 #endif
-/* Do up to N deep - returns
-   -1 - no solution nNodes_ valid nodes
-   >= if solution and that node gives solution
-   ClpNode array is 2**N long.  Values for N and
-   array are in stuff (nNodes_ also in stuff) */
+// Search up to nDepth_ levels. A negative nNodes_ means the caller
+// must process the original subtree, even if some nodes were solved.
 int ClpSimplex::fathomMany(void *stuff)
 {
   assert(stuff);
@@ -12728,21 +12725,14 @@ int ClpSimplex::fathomMany(void *stuff)
     }
     status = problemStatus_;
   }
-  if (problemStatus_ == 3) {
-    // fastDual2 hit an iteration/time limit on the root LP - cannot fathom this subtree
-    stopFastDual2(info);
-    info->nNodes_ = 0;
-    info->numberNodesExplored_ = 0;
-    info->numberIterations_ = numberIterations_;
-    return -1;
-  }
   if (problemStatus_ != 0 && problemStatus_ != 1) {
-    // unexpected status (e.g. numerical difficulties, status 4, -1, etc.) - cannot fathom
+    // A limit or unexpected LP status leaves the subtree unresolved.
 #ifdef COIN_DEVELOP
-    printf("bad status %d on initial fast dual in fathomMany\n", problemStatus_);
+    if (problemStatus_ != 3)
+      printf("bad status %d on initial fast dual in fathomMany\n", problemStatus_);
 #endif
     stopFastDual2(info);
-    info->nNodes_ = 0;
+    info->nNodes_ = -1;
     info->numberNodesExplored_ = 0;
     info->numberIterations_ = numberIterations_;
     return -1;
@@ -12803,6 +12793,7 @@ int ClpSimplex::fathomMany(void *stuff)
   /* Use nodeInfo for storage
         depth 0 will be putNode-1, 1 putNode-2 etc */
   int useDepth = putNode - 1;
+  bool incomplete = false;
   bool justDive = (info->solverOptions_ & 32) != 0;
   //printf("putNode %d nDepth %d\n");
   while (depth >= 0) {
@@ -12867,27 +12858,22 @@ int ClpSimplex::fathomMany(void *stuff)
     if ((numberNodes % 1000) == 0 && printing)
       printf("After %d nodes (%d iterations) - best solution %g - current depth %d\n",
         numberNodes, numberIterations, bestObjective, depth);
-    if (problemStatus_ > 1) {
+    // A cold retry cannot extend an iteration or time limit and can
+    // mask the stop with a cutoff based on an unfinished solve.
+    if (problemStatus_ > 1 && problemStatus_ != 3) {
       allSlackBasis();
       int save = forceFactorization_;
       forceFactorization_ = 1;
       fastDual2(info);
       forceFactorization_ = save;
     }
+    if (problemStatus_ != 0 && problemStatus_ != 1) {
+      // A partial list of nodes cannot represent the original subtree.
+      incomplete = true;
+      break;
+    }
     bool isCutoff = (problemStatus_ == 0 && objectiveValue() * optimizationDirection_ > bestObjective);
     if (problemStatus_ || isCutoff) {
-      if (problemStatus_ != 1 && !isCutoff) {
-	//writeMps("/tmp/bad.mps",0,2,1);
-	static int yyyyyy=0;
-	if (!yyyyyy) {
-	  int saveLogLevel = handler_->logLevel();
-	  handler_->setLogLevel(1);
-	  handler_->message(CLP_GENERAL_WARNING,messages_) << "Cbc3009W Possible accuracy problems - node assumed infeasible"
-	    << CoinMessageEol;
-	  handler_->setLogLevel(saveLogLevel);
-	  yyyyyy=1;
-	}
-      }
       backtrack = true;
       if (printing)
         printf("infeasible at depth %d\n", depth);
@@ -13064,6 +13050,10 @@ int ClpSimplex::fathomMany(void *stuff)
       if (node->sequence() < 0) {
         // solution
         double objectiveValue = doubleCheck();
+        if (problemStatus_ != 0 && problemStatus_ != 1) {
+          incomplete = true;
+          break;
+        }
         if (printing)
           printf("Solution of %g after %d nodes at depth %d\n",
             objectiveValue, numberNodes, depth);
@@ -13185,7 +13175,14 @@ int ClpSimplex::fathomMany(void *stuff)
     printf("got fathomed optimal at end %d\n", startOptimal);
   }
 #endif
-  assert(depth == -1);
+  if (incomplete) {
+    CoinMemcpyN(saveLowerInternal, numberTotal, lower_);
+    CoinMemcpyN(saveUpperInternal, numberTotal, upper_);
+    CoinMemcpyN(saveLower, numberColumns_, columnLower_);
+    CoinMemcpyN(saveUpper, numberColumns_, columnUpper_);
+  } else {
+    assert(depth == -1);
+  }
   delete[] saveLower;
   delete[] saveUpper;
   delete[] saveLowerInternal;
@@ -13196,10 +13193,10 @@ int ClpSimplex::fathomMany(void *stuff)
     setDblParam(ClpDualObjectiveLimit, saveBestObjective);
   }
   stopFastDual2(info);
-  info->nNodes_ = goodNodes;
+  info->nNodes_ = incomplete ? -1 : goodNodes;
   info->numberNodesExplored_ = numberNodes;
   info->numberIterations_ = numberIterations;
-  return whichSolution;
+  return incomplete ? -1 : whichSolution;
 }
 // Double checks OK
 double

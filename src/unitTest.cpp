@@ -31,6 +31,7 @@
 #include "CoinAbcFactorization.hpp"
 #endif
 #include "ClpFactorization.hpp"
+#include "ClpNode.hpp"
 #include "ClpSimplex.hpp"
 #include "ClpSimplexOther.hpp"
 #include "ClpSimplexNonlinear.hpp"
@@ -1451,6 +1452,46 @@ void ClpSimplexUnitTest(const std::string &dirSample)
 {
 
   CoinRelFltEq eq(0.000001);
+
+  // Distinguish a limit at the root or in a child from a proven infeasible LP.
+  // Both limited problems admit the all-ones integer solution.
+  for (int trial = 0; trial < 3; ++trial) {
+    const bool infeasible = trial == 2;
+    const bool warmStart = trial == 1;
+    const CoinBigIndex start[] = { 0, 1, 2, 3, 4 };
+    const int row[] = { 0, 0, 1, 1 };
+    const double element[] = { 2.0, 2.0, 2.0, 2.0 };
+    const double lower[] = { 0.0, 0.0, 0.0, 0.0 }, upper[] = { 1.0, 1.0, 1.0, 1.0 };
+    const double cost[] = { 1.0, 2.0, 1.0, 2.0 };
+    const double rowLower[] = { infeasible ? 5.0 : 3.0, 3.0 };
+    const double rowUpper[] = { COIN_DBL_MAX, COIN_DBL_MAX };
+    ClpSimplex model;
+    model.setLogLevel(0);
+    model.loadProblem(4, 2, start, row, element, lower, upper, cost, rowLower, rowUpper);
+    for (int i = 0; i < 4; ++i)
+      model.setInteger(i);
+    model.createStatus();
+    if (warmStart)
+      model.dual(); // Start from the optimal root basis so a child hits the limit.
+    if (!infeasible)
+      model.setMaximumIterations(1);
+
+    ClpNodeStuff info;
+    info.solverOptions_ = 7; // Request the same solution data as Cbc.
+    info.nDepth_ = 3;
+    info.maximumNodes_ = 12;
+    info.nodeInfo_ = new ClpNode *[info.maximumNodes_]();
+    const int zero[] = { 0, 0, 0, 0 };
+    info.fillPseudoCosts(cost, cost, zero, zero, zero, zero, zero, 4);
+    int solution = model.fathomMany(&info);
+    assert(solution == -1);
+    assert(info.nNodes_ == (infeasible ? 0 : -1));
+    assert((info.numberNodesExplored_ > 0) == warmStart);
+    for (int i = 0; i < 4; ++i) {
+      assert(model.columnLower()[i] == lower[i]);
+      assert(model.columnUpper()[i] == upper[i]);
+    }
+  }
 
   // Test objective offsets when writing MPS with a different objective sense.
   {
