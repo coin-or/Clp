@@ -3429,6 +3429,25 @@ int ClpSimplexPrimal::pivotResult(int ifValuesPass)
           primalRow(rowArray_[1], rowArray_[3], rowArray_[2],
             0);
         }
+        if (pivotRow_ == -1 && valueOut_ == COIN_DBL_MAX
+          && !nonLinearCost_->sumInfeasibilities()
+          && dualIn_ * directionIn_ < -dualTolerance_
+          && objective_->type() < 2) {
+          /* Nothing limits the incoming variable, it improves a linear
+             objective and the point is primal feasible: the problem looks
+             unbounded.  Rejecting the variable here would hide its dual
+             infeasibility and could end in a false "optimal".  Do what
+             the normal pass does further down. */
+          if (!factorization_->pivots() && acceptablePivot_ <= 1.0e-8) {
+            returnCode = 2; //say looks unbounded
+            primalRay(rowArray_[1]);
+          } else {
+            // refactorize and try again first
+            acceptablePivot_ = 1.0e-8;
+            returnCode = 4;
+          }
+          break;
+        }
         if (pivotRow_ == -1 || (pivotRow_ >= 0 && fabs(alpha_) < 1.0e-5)) {
           if (solveType_ == 1) {
             // reject it
